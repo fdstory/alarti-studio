@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omniverse Studio · Мультивселенная и Архив</title>
+<script src="https://cloudflare.com"></script>
+<link rel="stylesheet" href="css/studio.css">
+</head>
+<body>
+<div class="app" id="app">
+  <!-- ЛЕВАЯ ПАНЕЛЬ: Навигация по Вселенной и Режимам -->
+  <aside class="side" id="side">
+    <div class="logo">
+      <div class="logo-mark">Ω</div>
+      <div>
+        <div class="logo-name">Omniverse Studio</div>
+        <div class="logo-sub">Мультивселенная &amp; Книги</div>
+      </div>
+    </div>
+
+    <div class="ctx-group">
+      <label>Активная Вселенная:</label>
+      <select id="selUniverse" class="ctx-sel"></select>
+    </div>
+
+    <button class="newchat" id="btnNewChat">+ Новый диалог / Сцена</button>
+
+    <div class="mode-box" id="modeBox">
+      <button class="m-btn on" data-m="canon" title="Проверка канона, правка файлов и лора">🕵️ Архивариус</button>
+      <button class="m-btn" data-m="rp" title="Ролевой отыгрыш от лица персонажа">🎭 Ролевая (RP)</button>
+      <button class="m-btn" data-m="writer" title="Написание глав и сцен книги">✍️ Писатель</button>
+      <button class="m-btn" data-m="draft" title="Быстрые наброски и поэпизодники">💡 Наброски</button>
+    </div>
+
+    <div class="rp-box on" id="ctxPanel">
+      <label>Сектор и Мир сцены:</label>
+      <select id="selWorld"><option value="">— Все миры Вселенной —</option></select>
+
+      <label id="lblChar">Персонаж (для RP / POV):</label>
+      <select id="selChar"><option value="">— Без привязки к герою —</option></select>
+
+      <label id="lblBook">Активная Книга:</label>
+      <select id="selBook"><option value="">— Без привязки к книге —</option></select>
+
+      <div class="shield-row" id="shieldToggle" title="Автоматически скрывает _secret_ файлы и спойлеры от ИИ">
+        <span class="sw on" id="shieldSw"></span>
+        <span id="shieldTxt">🙈 Щит спойлеров: ВКЛ</span>
+      </div>
+    </div>
+
+    <div class="chats-hdr">История сессий</div>
+    <div class="chats" id="chatList"></div>
+
+    <div class="side-foot">
+      <span class="dot" id="ghDot"></span>
+      <span id="ghStat" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Не подключено</span>
+      <button class="iconbtn" id="btnTheme" title="Сменить тему (Тёмная / Светлая / Сепия)">◑</button>
+      <button class="iconbtn" id="btnInspector" title="Инспектор памяти ИИ">🧠</button>
+    </div>
+  </aside>
+
+  <!-- ЦЕНТРАЛЬНАЯ ЗОНА -->
+  <main class="center">
+    <div class="topbar">
+      <button class="iconbtn mobile-only" id="btnMenu">☰</button>
+      <div class="tabs" id="tabs">
+        <button class="tab on" data-v="chat">💬 Студия ИИ</button>
+        <button class="tab" data-v="sketch">📝 Наброски</button>
+        <button class="tab" data-v="graph">🕸 Граф</button>
+        <button class="tab" data-v="cards">📇 Герои</button>
+        <button class="tab" data-v="files">📁 Файлы и Канон</button>
+        <button class="tab" data-v="kanban">📋 Канбан и Ружья</button>
+        <button class="tab" data-v="import">📥 Импорт чатов</button>
+        <button class="tab" data-v="books">📚 Книги</button>
+        <button class="tab" data-v="settings">⚙️ Ключи</button>
+      </div>
+      <span class="sp"></span>
+      <select class="ai-sel" id="modelSelect" title="Выбор нейросети или Авто-роутер">
+        <option value="auto">🧠 Авто-подбор ИИ (Все 8 ключей)</option>
+        <optgroup label="OpenRouter (DeepSeek, Qwen, Llama)">
+          <option value="or:deepseek/deepseek-r1:free">OR · DeepSeek R1 (Канон и логика)</option>
+          <option value="or:deepseek/deepseek-chat:free">OR · DeepSeek V3 (Главы и сюжет)</option>
+          <option value="or:meta-llama/llama-3.3-70b-instruct:free">OR · Llama 3.3 70B (Ролевой RP)</option>
+          <option value="or:qwen/qwen-2.5-72b-instruct:free">OR · Qwen 2.5 72B (Русский язык)</option>
+        </optgroup>
+        <optgroup label="Groq (Сверхбыстро 0.4с)">
+          <option value="groq:llama-3.3-70b-versatile">Groq · Llama 3.3 70B</option>
+          <option value="groq:qwen-qwq-32b">Groq · Qwen QwQ 32B</option>
+        </optgroup>
+        <optgroup label="Mistral AI &amp; SambaNova">
+          <option value="mistral:mistral-large-latest">Mistral Large (Худож. стиль)</option>
+          <option value="samba:DeepSeek-R1">SambaNova · DeepSeek R1</option>
+        </optgroup>
+        <optgroup label="GitHub Models (По токену ghp_)">
+          <option value="gh:DeepSeek-V3">GH · DeepSeek V3</option>
+          <option value="gh:gpt-4o">GH · GPT-4o</option>
+        </optgroup>
+        <optgroup label="Google AI Studio (3 ключа · До 2М токенов)">
+          <option value="gem:gemini-2.5-pro">Gemini 2.5 Pro (Целые тома)</option>
+          <option value="gem:gemini-2.5-flash">Gemini 2.5 Flash (Быстрый)</option>
+        </optgroup>
+      </select>
+      <button class="iconbtn" id="btnSync" title="Синхронизировать с GitHub">🔄</button>
+    </div>
+
+    <div class="content">
+      <!-- 1. СТУДИЯ ИИ -->
+      <div class="view on" id="v-chat">
+        <div class="chat-scroll" id="chatScroll">
+          <div class="chat-inner" id="chatInner"></div>
+        </div>
+        <div class="hint-bar" id="hintBar"></div>
+        <div class="input-wrap">
+          <div class="input-box">
+            <textarea id="chatInput" rows="1" placeholder="Напишите задачу: изменить канон, отыграть сцену, написать главу или проверить противоречия…"></textarea>
+            <button class="send" id="btnSend" title="Отправить (Enter)">↑</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. МАСТЕРСКАЯ НАБРОСКОВ -->
+      <div class="view" id="v-sketch">
+        <div class="scroll-area"><div class="container">
+          <div class="hero-card">
+            <h2>📝 Мастерская Набросков и Скелетов</h2>
+            <p>Быстрые идеи, поэпизодники, «What-If» ветки и сырые сцены. Любой набросок можно доработать с ИИ или в 1 клик повысить до чистовика книги.</p>
+            <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+              <select id="skType" class="field" style="width:auto;margin:0">
+                <option value="01_Поэпизодники_и_Скелеты">01 · Поэпизодник / План сцены</option>
+                <option value="02_Сырые_Сцены_и_Диалоги">02 · Сырая сцена / Диалог</option>
+                <option value="03_Альтернативные_Ветки_WhatIf">03 · Ветка What-If (не канон)</option>
+                <option value="04_Кладбище_Вырезанного">04 · Вырезанное при редактуре</option>
+              </select>
+              <input id="skTitle" class="field" style="flex:1;min-width:200px;margin:0" placeholder="Название наброска (например: Встреча Сяо и Турана)">
+              <button class="btn p" id="btnNewSketch">+ Создать набросок</button>
+            </div>
+          </div>
+          <div class="grid" id="sketchGrid"></div>
+        </div></div>
+      </div>
+
+      <!-- 3. ИНТЕРАКТИВНЫЙ ГРАФ -->
+      <div class="view" id="v-graph">
+        <div class="graph-wrap">
+          <div id="graph-canvas"></div>
+          <div class="graph-info" id="gInfo"></div>
+          <div class="graph-bar">
+            <button class="btn" id="gFit">🎯 Центр</button>
+            <button class="btn p" id="gBuild">🔄 Перестроить граф</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. ГЕРОИ И ВАРИАНТЫ -->
+      <div class="view" id="v-cards">
+        <div class="scroll-area"><div class="container">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+            <h2 style="flex:1">📇 Персонажи, Основной мир и Варианты</h2>
+            <button class="btn p" id="btnCreateChar">+ Новая папка персонажа</button>
+          </div>
+          <div class="grid" id="cardsGrid"></div>
+        </div></div>
+      </div>
+
+      <!-- 5. ФАЙЛЫ И РЕДАКТОР КАНОНА -->
+      <div class="view" id="v-files">
+        <div class="split">
+          <div class="f-side">
+            <div style="padding:8px;display:flex;gap:4px">
+              <input id="fSearch" class="field" style="margin:0" placeholder="Поиск файла…">
+              <button class="btn p" id="btnAddFile" title="Создать новый файл">+</button>
+            </div>
+            <div class="f-tree" id="fTree"></div>
+          </div>
+          <div class="f-main" id="fMain">
+            <div class="empty-msg">Выберите файл или папку-сущность (_index.md) слева для чтения, правки канона или просмотра истории коммитов Git</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6. КАНБАН ГЛАВ И РУЖЬЯ ЧЕХОВА -->
+      <div class="view" id="v-kanban">
+        <div class="scroll-area"><div class="container">
+          <h2 style="margin-bottom:6px">📋 Канбан Глав и Трекер «Ружей Чехова»</h2>
+          <p style="font-size:12.5px;color:var(--txt2);margin-bottom:16px">Отображает статусы глав активной книги и её заряженные/раскрытые загадки.</p>
+          <div class="kanban-grid" id="kanbanGrid"></div>
+          <h3 style="margin:22px 0 10px">🔫 Ружья Чехова выбранной книги</h3>
+          <div class="grid" id="gunsGrid"></div>
+        </div></div>
+      </div>
+
+      <!-- 7. ИМПОРТ И РАЗГРУЗКА ВНЕШНИХ ЧАТОВ -->
+      <div class="view" id="v-import">
+        <div class="scroll-area"><div class="container">
+          <div class="hero-card">
+            <h2>📥 Разгрузчик внешних чатов (Google / Gemini / AI Studio)</h2>
+            <p>Вставьте сюда скопированный текст переписки из любого чата (Ctrl+V). ИИ-агент пропустит его через авто-цензор, сохранит выжимку решений в <b>Память Архива</b>, а художественные куски отправит в <b>Мастерскую Набросков</b>.</p>
+          </div>
+          <textarea id="importText" class="field" style="min-height:240px;font-family:var(--mono)" placeholder="Вставьте сюда весь скопированный диалог из чата Google (Ctrl+V)..."></textarea>
+          <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
+            <button class="btn p" id="btnProcessImport">✨ Разобрать чат и разложить по папкам</button>
+            <button class="btn" id="btnSaveRawImport">💾 Просто сохранить как лог в Входящие</button>
+          </div>
+          <pre id="importLog" style="display:none;margin-top:14px;background:var(--bg3);border:1px solid var(--accent);padding:14px;border-radius:10px;white-space:pre-wrap;font:12.5px/1.6 var(--mono)"></pre>
+        </div></div>
+      </div>
+
+      <!-- 8. СБОРКА КНИГ И ПРОВЕРКА КАНОНА -->
+      <div class="view" id="v-books">
+        <div class="scroll-area"><div class="container">
+          <h2 style="margin-bottom:14px">📚 Компилятор Книг и Лор-Линтер</h2>
+          <div class="grid" style="margin-bottom:18px">
+            <div class="card">
+              <h3>📖 Собрать книгу (.fb2 / .md)</h3>
+              <p style="font-size:12px;color:var(--txt2);margin:6px 0">Склеивает главы выбранной папки/тома в готовую электронную книгу с оглавлением.</p>
+              <select id="bookFolder" class="field"></select>
+              <input id="bookTitle" class="field" placeholder="Название книги">
+              <div style="display:flex;gap:8px;margin-top:10px">
+                <button class="btn p" id="btnBuildFb2">Скачать .FB2</button>
+                <button class="btn" id="btnBuildMd">Скачать .MD</button>
+              </div>
+            </div>
+            <div class="card">
+              <h3>🩺 Проверка канона и авто-цензор</h3>
+              <p style="font-size:12px;color:var(--txt2);margin:6px 0">Ищет запрещённые имена (Арма, Мурей, Валтас, Камайн, Нитор) и битые [[вики-ссылки]] по всей Вселенной.</p>
+              <button class="btn p" id="btnRunDiag" style="margin-top:14px">Запустить диагностику</button>
+            </div>
+          </div>
+          <pre id="diagOut" style="display:none;background:var(--bg3);border:1px solid var(--line);padding:16px;border-radius:12px;font:12.5px/1.6 var(--mono);white-space:pre-wrap"></pre>
+        </div></div>
+      </div>
+
+      <!-- 9. НАСТРОЙКИ GITHUB И КЛЮЧЕЙ ИИ -->
+      <div class="view" id="v-settings">
+        <div class="scroll-area"><div class="container">
+          <h2 style="margin-bottom:14px">⚙️ Подключение GitHub и Мульти-ИИ (8 ключей)</h2>
+          <div class="grid">
+            <div class="card">
+              <h3>1. Хранилище GitHub (fdstory/creative-vault)</h3>
+              <label class="lbl">Владелец/Репозиторий</label>
+              <input id="cfgRepo" class="field" value="fdstory/creative-vault">
+              <label class="lbl">1. GitHub Token (ghp_...)</label>
+              <input id="cfgGhToken" type="password" class="field" placeholder="ghp_xxxxxxxxxxxx">
+              <label class="lbl">Ветка</label>
+              <input id="cfgBranch" class="field" value="main">
+              <button class="btn" id="btnScaffold" style="margin-top:12px;width:100%">🏗 Развернуть базовые файлы и шаблоны</button>
+            </div>
+            <div class="card">
+              <h3>2. Ваши API-ключи ИИ (Авто-ротация)</h3>
+              <p style="font-size:11.5px;color:var(--txt2);margin-bottom:6px">GitHub Models работает автоматически по вашему токену GitHub слева.</p>
+              <label class="lbl">2. OpenRouter Key (sk-or-v1-...)</label>
+              <input id="cfgOrKey" type="password" class="field" placeholder="sk-or-v1-...">
+              <label class="lbl">3. Groq Key (gsk_...)</label>
+              <input id="cfgGroqKey" type="password" class="field" placeholder="gsk_...">
+              <label class="lbl">4. Mistral AI Key</label>
+              <input id="cfgMistralKey" type="password" class="field" placeholder="...">
+              <label class="lbl">5. SambaNova Key</label>
+              <input id="cfgSambaKey" type="password" class="field" placeholder="...">
+              <label class="lbl">6. Google AI Studio Keys (ваши 3 ключа AIza... через Enter)</label>
+              <textarea id="cfgGemKey" class="field" rows="3" placeholder="AIza... (ключ 1)&#10;AIza... (ключ 2)&#10;AIza... (ключ 3)"></textarea>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+            <button class="btn p" id="btnSaveCfg" style="padding:10px 22px">💾 Сохранить настройки и загрузить Вселенную</button>
+            <button class="btn" id="btnExportKeys">📤 Скачать файл ключей (для телефона)</button>
+            <button class="btn" id="btnImportKeys">📥 Загрузить ключи из файла</button>
+            <input type="file" id="fileKeysPick" accept=".json" style="display:none">
+          </div>
+        </div></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ПРАВАЯ ПАНЕЛЬ: Инспектор активного контекста ИИ -->
+  <aside class="inspector" id="inspector">
+    <div class="insp-hdr">
+      <b>🧠 Память ИИ (Контекст)</b>
+      <button class="iconbtn" id="btnCloseInsp">✕</button>
+    </div>
+    <div class="insp-body" id="inspList">
+      <div style="font-size:12px;color:var(--txt3)">Подключите репозиторий в настройках, чтобы видеть активные файлы памяти.</div>
+    </div>
+  </aside>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="js/github-fs.js"></script>
+<script src="js/ai-router.js"></script>
+<script src="js/studio-tools.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
