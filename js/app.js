@@ -1,4 +1,4 @@
-/** APP.JS · Pro 2.3 (Safe-Bind + Единый Мульти-чат + Библиотекарь + Конструктор Тем) **/
+/** APP.JS · v3.0: Дирижёр Local-First Vault (IndexedDB), Стриминг-чат, Распределитель черновиков, Граф 3.0 и Конструктор тем **/
 (function () {
   'use strict';
 
@@ -16,8 +16,6 @@
     snapshots: JSON.parse(localStorage.getItem('omni.snapshots') || '{}'),
     busy: false,
     abortCtrl: null,
-    inboxRunning: false,
-    inboxAbort: null,
     sprintTimer: null,
     sprintLeft: 0,
     dualMode: false,
@@ -251,7 +249,7 @@
       { label: '✅ Утверждаем', text: 'Утверждаем! Запиши все принятые решения и изменения в нужные файлы канона и Память Архива.' },
       { label: '🎬 Бриф главы', text: 'Собери компактный бриф перед следующей главой: на чём закончили прошлую, какие ружья заряжены и какое состояние у героев.' },
       { label: '🏛 Консилиум', text: '@консилиум Помоги придумать сильный сюжетный поворот для текущей сцены.' },
-      { label: '🤖 Конвейер Inbox', action: () => setView('import') }
+      { label: '🧩 Распределитель', action: () => setView('sorter') }
     ];
 
     const cmdHtml = quickCmds.map((c, i) => `<button class="cmd-chip" data-qcmd="${i}">${c.label}</button>`).join('');
@@ -271,7 +269,7 @@
     });
   }
 
-  /* ---------- Менеджер ключей, моделей и закрепления ролей ---------- */
+  /* ---------- Менеджер ключей и закрепления ролей ---------- */
   function renderKeysUI() {
     const box = $('keysList');
     if (!box) return;
@@ -331,243 +329,48 @@
   function setView(v) {
     document.querySelectorAll('.view').forEach(el => el.classList.toggle('on', el.id === `v-${v}`));
     document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-    if (v === 'graph') renderGraphView();
+    if (v === 'sorter' && window.draftSorter) {
+      draftSorter.renderSorterView(toast, async () => {
+        await ghApi.syncTree(false);
+        refreshSelectors();
+      });
+    }
+    if (v === 'graph' && window.graphBoard) {
+      graphBoard.renderGraphBoard({
+        toast,
+        openFile: p => { setView('files'); openFileInEditor(p); },
+        startRp: (path, name) => {
+          if ($('selChar')) $('selChar').value = path;
+          setMode('rp');
+          setView('chat');
+          renderContextPills();
+          toast(`Выбран герой для RP: ${name}`);
+        }
+      });
+    }
     if (v === 'cards') renderCards();
     if (v === 'files') renderFileTree();
     if (v === 'sketch') renderSketches();
     if (v === 'books') renderBooksView();
     if (v === 'settings') renderKeysUI();
-    if (v === 'import') renderImportConveyor();
-  }
-
-  /* ---------- ВЫДЕЛЕННЫЙ ИИ-БИБЛИОТЕКАРЬ И СВЕРЩИК (ЭКОНОМНЫЙ КОНВЕЙЕР) ---------- */
-  function renderImportConveyor() {
-    const view = $('v-import');
-    if (!view) return;
-    const container = view.querySelector('.container');
-    if (!container) return;
-
-    const inboxFiles = GH.tree.filter(f => f.path.includes('00_Inbox_Входящие/') && f.path.endsWith('.md') && !f.path.endsWith('README.md'));
-    const pinnedLib = AI.roleModels?.librarian && AI.roleModels.librarian !== 'auto'
-      ? aiRouter.findModelLabel(AI.roleModels.librarian)
-      : 'Авто-подбор (быстрая экономная модель)';
-
-    container.innerHTML = `
-      <div class="hero-card">
-        <h2>🤖 Выделенный ИИ-Библиотекарь и Сверщик Архива</h2>
-        <p>Закреплённая модель: <b>${esc(pinnedLib)}</b> · Режим жёсткой экономии токенов (без истории чата, обработка по 1 файлу с авто-паузой 3.5с, детектором конфликтов в <code>00_Конфликты_Канона.md</code> и очисткой Inbox).</p>
-      </div>
-
-      <div class="grid" style="margin-bottom:14px">
-        <div class="card">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-            <h3>1. Очередь файлов в Inbox (${inboxFiles.length})</h3>
-            <div style="display:flex;gap:6px">
-              <button class="btn" id="btnSelectAllInbox">☑ Все</button>
-              <button class="btn" id="btnRefreshInboxList">🔄</button>
-            </div>
-          </div>
-          <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:8px;cursor:pointer;color:var(--accent2)">
-            <input type="checkbox" id="chkEmochiFilter" checked> 🧹 Фильтр «Пылесос Emochi» (вырезать болтовню)
-          </label>
-          <div id="inboxQueueList" style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg)">
-            ${inboxFiles.length ? inboxFiles.map((f, i) => `
-              <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;padding:4px 6px;border-radius:6px;background:var(--bg2)">
-                <input type="checkbox" class="inb-chk" value="${esc(f.path)}" ${i < 5 ? 'checked' : ''}>
-                <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.path.split('/').pop())}</span>
-              </label>
-            `).join('') : '<div style="font-size:12px;color:var(--txt3);text-align:center;padding:20px">Папка 00_Inbox_Входящие пуста!</div>'}
-          </div>
-          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-            <button class="btn p" id="btnStartInboxRobot" style="flex:1">▶️ Запустить разбор выбранных</button>
-            <button class="btn" id="btnStopInboxRobot" style="display:none;background:var(--bad);color:#fff">⏹ Остановить</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>2. Загрузить новые файлы в Inbox</h3>
-          <p style="font-size:12px;color:var(--txt2);margin:6px 0">Выберите файлы (.md / .txt) с устройства или вставьте сырую переписку:</p>
-          <input type="file" id="batchFilesInput" multiple accept=".md,.txt,.markdown" style="display:none">
-          <button class="btn" id="btnPickBatchFiles" style="width:100%;margin-bottom:8px">⬆️ Загрузить файлы с ПК / телефона</button>
-          <textarea id="importText" class="field" style="min-height:115px;font-family:var(--mono)" placeholder="Или вставьте текст чата сюда…"></textarea>
-          <button class="btn p" id="btnSaveRawImport" style="margin-top:8px;width:100%">💾 Сохранить текст в очередь Inbox</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-          <b>📋 Журнал работы Библиотекаря:</b>
-          <span id="inboxProgressBadge" style="font:11.5px var(--mono);color:var(--accent2)">Ожидание запуска</span>
-        </div>
-        <pre id="importLog" style="background:var(--bg);border:1px solid var(--line);padding:12px;border-radius:9px;min-height:140px;max-height:320px;overflow-y:auto;white-space:pre-wrap;font:12px var(--mono);color:var(--txt2)">Выберите файлы слева и нажмите «▶️ Запустить разбор выбранных».</pre>
-      </div>
-    `;
-
-    on('btnRefreshInboxList', 'click', async () => {
-      await ghApi.syncTree();
-      renderImportConveyor();
-    });
-
-    on('btnSelectAllInbox', 'click', () => {
-      const chks = Array.from(document.querySelectorAll('.inb-chk'));
-      const allChecked = chks.every(c => c.checked);
-      chks.forEach(c => c.checked = !allChecked);
-    });
-
-    on('btnPickBatchFiles', 'click', () => $('batchFilesInput')?.click());
-    on('batchFilesInput', 'change', async e => {
-      const files = Array.from(e.target.files || []);
-      if (!files.length) return;
-      const log = $('importLog');
-      log.textContent = `⏳ Загружаю ${files.length} файлов в 00_Inbox_Входящие…\n`;
-      for (const f of files) {
-        try {
-          const txt = await f.text();
-          const safeName = f.name.replace(/[^\wа-яА-ЯёЁ._-]/g, '_');
-          await ghApi.writeFile(`00_Издательство_и_Межмирье/00_Inbox_Входящие/${safeName}`, txt, `Импорт ${safeName}`);
-          log.textContent += `✅ Загружен: ${safeName}\n`;
-        } catch (err) {
-          log.textContent += `❌ Ошибка (${f.name}): ${err.message}\n`;
-        }
-      }
-      await ghApi.syncTree();
-      renderImportConveyor();
-    });
-
-    on('btnSaveRawImport', 'click', async () => {
-      const txt = $('importText')?.value.trim();
-      if (!txt) return;
-      const p = `00_Издательство_и_Межмирье/00_Inbox_Входящие/Чат_${Date.now()}.md`;
-      await ghApi.writeFile(p, txt, 'Сохранение чата в Inbox');
-      if ($('importText')) $('importText').value = '';
-      await ghApi.syncTree();
-      renderImportConveyor();
-      toast('Добавлено в очередь Inbox!');
-    });
-
-    on('btnStopInboxRobot', 'click', () => {
-      if (ST.inboxAbort) ST.inboxAbort.abort();
-      ST.inboxRunning = false;
-      if ($('btnStopInboxRobot')) $('btnStopInboxRobot').style.display = 'none';
-      if ($('btnStartInboxRobot')) $('btnStartInboxRobot').disabled = false;
-      if ($('inboxProgressBadge')) $('inboxProgressBadge').textContent = '⏹ Остановлено';
-    });
-
-    on('btnStartInboxRobot', 'click', runInboxConveyor);
-  }
-
-  async function runInboxConveyor() {
-    if (ST.inboxRunning) return;
-    const selectedPaths = Array.from(document.querySelectorAll('.inb-chk:checked')).map(c => c.value);
-    if (!selectedPaths.length) {
-      toast('Отметьте галочками хотя бы один файл в очереди!');
-      return;
-    }
-
-    const log = $('importLog');
-    const badge = $('inboxProgressBadge');
-    const startBtn = $('btnStartInboxRobot');
-    const stopBtn = $('btnStopInboxRobot');
-    const cleanEmochi = $('chkEmochiFilter')?.checked ?? true;
-
-    ST.inboxRunning = true;
-    ST.inboxAbort = new AbortController();
-    if (startBtn) startBtn.disabled = true;
-    if (stopBtn) stopBtn.style.display = 'inline-flex';
-    log.textContent = `🚀 Запуск экономного ИИ-Библиотекаря для ${selectedPaths.length} файлов…\n\n`;
-
-    const u = GH.activeUniv;
-    const canonSummary = await ghApi.readFile(`${u}/00_Ядро_и_Память/Канон_и_Законы.md`).then(r => r.text.slice(0, 2500)).catch(() => '');
-    let processedCount = 0;
-
-    for (let i = 0; i < selectedPaths.length; i++) {
-      if (ST.inboxAbort.signal.aborted) break;
-      const filePath = selectedPaths[i];
-      const fileName = filePath.split('/').pop();
-      if (badge) badge.textContent = `Файл ${i + 1} из ${selectedPaths.length}: ${fileName}`;
-      log.textContent += `----------------------------------------\n📄 [${i + 1}/${selectedPaths.length}] Читаю: ${fileName}\n`;
-      log.scrollTop = log.scrollHeight;
-
-      try {
-        const fileData = await ghApi.readFile(filePath, true);
-        if (fileData.text.includes('[РАЗОБРАНО')) {
-          log.textContent += `⏭ Пропущен (уже разобран ранее).\n`;
-          continue;
-        }
-
-        const sysPrompt = [
-          window.ROLE_PROFILES?.librarian || `Ты ИИ-Библиотекарь Вселенной «${u}».`,
-          `Активная Вселенная: ${u}. Работай максимально сжато и экономь токены.`,
-          cleanEmochi ? 'ФИЛЬТР EMOCHI: Отбрось светскую болтовню, приветствия и повторные реплики — оставь только факты лора, анкеты и чистые сцены.' : '',
-          'Правила маршрутизации через write_file / remember_fact:',
-          `- Досье героев -> ${u}/03_Персонажи_и_Варианты/Имя_Героя/_index.md (укажи home_world)`,
-          `- Описания миров/секторов -> ${u}/02_Сектора_и_Миры/`,
-          `- Законы/лор -> ${u}/00_Ядро_и_Память/Канон_и_Законы.md`,
-          `- Противоречия с каноном -> ${u}/00_Ядро_и_Память/00_Конфликты_Канона.md`,
-          `- Сцены/наброски -> ${u}/07_Мастерская_Набросков/02_Сырые_Сцены_и_Диалоги/`,
-          `- Мусор/дубли -> ${u}/07_Мастерская_Набросков/04_Кладбище_Вырезанного/Архив_Inbox.md`,
-          `ЗАПРЕТ АВТО-ЦЕНЗОРА: Никаких старых имён (Арма, Мурей, Валтас, Камайн, Нитор).`,
-          `В конце вызови write_file для «${filePath}» с текстом «[РАЗОБРАНО И ПЕРЕНЕСЕНО В КАНОН — МОЖНО УДАЛИТЬ]».`,
-          `Краткий Канон:\n${canonSummary}`
-        ].filter(Boolean).join('\n');
-
-        const res = await aiRouter.generateAgentic([
-          { role: 'system', content: sysPrompt },
-          { role: 'user', content: `Разбери файл (${filePath}):\n\n${fileData.text.slice(0, 22000)}` }
-        ], 'canon', studioTools.TOOLS_SPEC, 0.2, step => {
-          if (step.type === 'tool_start') {
-            log.textContent += `  🛠 ${step.name}: ${step.args.path || step.args.fact || ''}\n`;
-            log.scrollTop = log.scrollHeight;
-          }
-        }, ST.inboxAbort.signal, 'librarian');
-
-        processedCount++;
-        log.textContent += `✅ Готово (${res.usedModel}): ${res.text.slice(0, 180).replace(/\n/g, ' ')}\n`;
-
-        if (i < selectedPaths.length - 1 && !ST.inboxAbort.signal.aborted) {
-          await new Promise(r => setTimeout(r, 3500));
-        }
-      } catch (err) {
-        if (ST.inboxAbort.signal.aborted) {
-          log.textContent += `⏹ Прервано пользователем.\n`;
-          break;
-        }
-        log.textContent += `⚠️ Ошибка на файле ${fileName}: ${err.message}\n`;
-      }
-      log.scrollTop = log.scrollHeight;
-    }
-
-    if (processedCount > 0) {
-      await studioTools.logProgress(`Библиотекарь разобрал файлов из Inbox: ${processedCount}`);
-    }
-
-    ST.inboxRunning = false;
-    ST.inboxAbort = null;
-    if (startBtn) startBtn.disabled = false;
-    if (stopBtn) stopBtn.style.display = 'none';
-    if (badge) badge.textContent = '✅ Конвейер завершён';
-    await ghApi.syncTree();
-    refreshSelectors();
-    log.textContent += `\n🎉 Пакетная обработка завершена! Разобрано: ${processedCount}.`;
-    toast(`Библиотекарь завершил работу (${processedCount} файлов)`);
   }
   function refreshSelectors() {
     const u = GH.activeUniv;
     const uSel = $('selUniverse');
     if (uSel) uSel.innerHTML = GH.universes.map(x => `<option value="${esc(x)}" ${x === u ? 'selected' : ''}>🌌 ${esc(x.replace(/^\d+_/, ''))}</option>`).join('');
 
-    const worlds = GH.tree.filter(f => f.path.startsWith(`${u}/02_Сектора_и_Миры/`) && f.path.endsWith('_index.md'));
+    const worlds = GH.tree.filter(f => (f.path.startsWith(`${u}/01_Сектора_и_Локации/`) || f.path.startsWith(`${u}/02_Сектора_и_Миры/`)) && f.path.endsWith('_index.md'));
     if ($('selWorld')) {
       $('selWorld').innerHTML = '<option value="">— Все миры Вселенной —</option>' +
         worlds.map(w => {
-          const label = w.path.replace(`${u}/02_Сектора_и_Миры/`, '').replace('/_index.md', '').replace(/\//g, ' → ');
+          const label = w.path.replace(/^[^/]+\/\d+_Сектора_и_[^/]+\//, '').replace('/_index.md', '').replace(/\//g, ' → ');
           return `<option value="${esc(w.path)}">${esc(label)}</option>`;
         }).join('');
     }
 
-    const chars = GH.tree.filter(f => f.path.startsWith(`${u}/03_Персонажи_и_Варианты/`) && (f.path.endsWith('_index.md') || f.path.split('/').length === 3));
+    const chars = GH.tree.filter(f => (f.path.startsWith(`${u}/02_Персонажи/`) || f.path.startsWith(`${u}/03_Персонажи_и_Варианты/`)) && (f.path.endsWith('_index.md') || f.path.split('/').length === 3) && !f.path.endsWith('README.md'));
     const charOpts = chars.map(c => {
-      const name = c.path.replace(`${u}/03_Персонажи_и_Варианты/`, '').replace('/_index.md', '').replace(/\.md$/, '');
+      const name = c.path.replace(/^[^/]+\/\d+_Персонажи[^/]*\//, '').replace('/_index.md', '').replace(/\.md$/, '');
       return `<option value="${esc(c.path)}">👤 ${esc(name)}</option>`;
     }).join('');
     if ($('selChar')) $('selChar').innerHTML = '<option value="">— Без привязки к герою —</option>' + charOpts;
@@ -680,12 +483,12 @@
     if (!chat || !chat.msgs.length) {
       const inboxCount = GH.tree.filter(f => f.path.includes('00_Inbox_Входящие/') && f.path.endsWith('.md') && !f.path.endsWith('README.md')).length;
       box.innerHTML = `<div class="hero-card" style="margin-top:24px">
-        <h2>✨ Единый Мульти-чат Omniverse Studio Pro 2.3</h2>
-        <p style="margin-bottom:10px">Меняйте модель вверху прямо посреди разговора или вызывайте специалистов через <b>@</b> / <b>/</b>. В Inbox сейчас файлов: <b>${inboxCount}</b>.</p>
+        <h2>✨ Единый Мульти-чат Omniverse Studio 3.0</h2>
+        <p style="margin-bottom:10px">Локальный кэш IndexedDB активен (${GH.tree.length} файлов). В Inbox сейчас файлов: <b>${inboxCount}</b>.</p>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;font-size:12px;color:var(--txt2)">
-          <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>@консилиум</b> — спор 3-х моделей (Логик + Драматург + Скептик)</div>
-          <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>@дьявол</b> — Адвокат Дьявола (5 способов сломать сюжетный ход)</div>
-          <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>@писатель / @библиотекарь</b> — вызов закреплённой нейросети</div>
+          <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>🧩 Распределитель</b> — нарезает черновики и задаёт вопросы перед раскладкой</div>
+          <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>🕸 Карта &amp; Граф</b> — свободное перетаскивание узлов, зум и цветные связи</div>
+          <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>@консилиум / @дьявол</b> — спор 3-х моделей или поиск сюжетных дыр</div>
           <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>🎨 Палитра (внизу слева)</b> — конструктор тем и пресетов на диск</div>
         </div>
       </div>`;
@@ -700,7 +503,7 @@
       if (m.role === 'ai' && m.committedPaths && m.committedPaths.length) {
         const links = m.committedPaths.map(p => `<button class="commit-link" data-opencommit="${esc(p)}">📄 ${esc(p.split('/').pop())}</button>`).join('');
         passportHtml = `<div class="commit-passport">
-          <div class="commit-passport-hdr">✅ Паспорт коммита: реально записано в GitHub (${m.committedPaths.length})</div>
+          <div class="commit-passport-hdr">✅ Паспорт коммита: записано в базу (${m.committedPaths.length})</div>
           <div class="commit-links">${links}</div>
         </div>`;
       }
@@ -747,7 +550,7 @@
             <button data-act="cont">✍️ Продолжить</button>
             <button data-act="altmodel">⚖️ Другой ИИ</button>
             <button data-act="copy">📋 Копировать</button>
-            <button data-act="sketch">📝 В Наброски</button>
+            <button data-act="sketch">📝 В Черновики</button>
             ${m.undoId ? `<button class="undo-btn" data-act="undo">↩️ Откатить правку</button>` : ''}
             <button data-act="regen">🔄 Повторить</button>
           </div>` : ''}
@@ -796,7 +599,7 @@
         row.querySelector('[data-act="sketch"]').onclick = async () => {
           const p = `${GH.activeUniv}/07_Мастерская_Набросков/02_Сырые_Сцены_и_Диалоги/Сцена_${Date.now()}.md`;
           await ghApi.writeFile(p, m.content, 'Сохранение сцены из студии');
-          toast('Сохранено в Мастерскую Набросков!');
+          toast('Сохранено в Мастерскую Черновиков!');
         };
         const undoBtn = row.querySelector('[data-act="undo"]');
         if (undoBtn) {
@@ -807,7 +610,7 @@
               m.undoId = null;
               m.committedPaths = [];
               saveChats();
-              await ghApi.syncTree();
+              await ghApi.syncTree(false);
               refreshSelectors();
               renderMessages();
               toast(`↩️ Откачено файлов: ${cnt}`);
@@ -880,9 +683,9 @@
     const aiMsg = {
       role: 'ai',
       speaker: '',
-      content: 'Анализирую контекст и подключаю агента…',
+      content: 'Анализирую контекст…',
       running: true,
-      liveStatus: 'Инициализация агента…',
+      liveStatus: 'Подготовка запроса…',
       steps: [],
       committedPaths: []
     };
@@ -921,6 +724,15 @@
           aiMsg.steps.push({ type: 'cmd', text: step.text });
         } else if (step.type === 'status') {
           aiMsg.liveStatus = step.text;
+        } else if (step.type === 'chunk') {
+          if (step.speaker) aiMsg.speaker = step.speaker;
+          aiMsg.content = step.text;
+          const lastBubble = $('chatInner')?.querySelector('.msg.ai:last-child .bubble');
+          if (lastBubble) {
+            lastBubble.innerHTML = formatRichText(step.text);
+            if ($('chatScroll')) $('chatScroll').scrollTop = $('chatScroll').scrollHeight;
+            return;
+          }
         } else if (step.type === 'think') {
           aiMsg.steps.push({ type: 'think', text: step.text });
         } else if (step.type === 'tool_start') {
@@ -942,7 +754,6 @@
       }
 
       if (res.didWrite) {
-        await ghApi.syncTree();
         refreshSelectors();
       }
 
@@ -965,97 +776,17 @@
     }
   }
 
-  async function renderGraphView() {
-    const canvas = $('graphCanvas');
-    const details = $('graphDetails');
-    if (!canvas || !details) return;
-    canvas.innerHTML = '<div class="empty-msg">Строю интерактивный граф Вселенной…</div>';
-
-    const data = await studioTools.buildGraphData();
-    const nodes = data.nodes;
-    const edges = data.edges;
-
-    if (!nodes.length) {
-      canvas.innerHTML = '<div class="empty-msg">Пока нет карточек персонажей для графа. Создайте героев во вкладке «📇 Герои».</div>';
-    } else {
-      const w = 960, h = 400, cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.35;
-      const pos = new Map();
-      nodes.forEach((n, i) => {
-        const ang = (2 * Math.PI * i) / nodes.length - Math.PI / 2;
-        pos.set(n.name, { x: cx + r * Math.cos(ang), y: cy + r * Math.sin(ang) });
-      });
-
-      const linesSvg = edges.map(e => {
-        const p1 = pos.get(e.from), p2 = pos.get(e.to);
-        if (!p1 || !p2) return '';
-        const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
-        return `
-          <line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="#7c5cfc" stroke-opacity="0.55" stroke-width="2" />
-          <rect x="${mx - 54}" y="${my - 10}" width="108" height="18" rx="6" fill="#1c1c22" stroke="#383844" />
-          <text x="${mx}" y="${my + 3}" text-anchor="middle" fill="#a78bfa" font-size="10" font-family="sans-serif">${esc(e.label.slice(0, 18))}</text>
-        `;
-      }).join('');
-
-      const nodesSvg = nodes.map(n => {
-        const p = pos.get(n.name);
-        return `
-          <g class="g-node" data-gpath="${esc(n.path)}" data-gname="${esc(n.name)}">
-            <circle cx="${p.x}" cy="${p.y}" r="23" fill="#25252d" stroke="#7c5cfc" stroke-width="2.5" />
-            <text x="${p.x}" y="${p.y + 4}" text-anchor="middle" fill="#ececef" font-size="12" font-weight="bold">${esc(n.name.slice(0, 2).toUpperCase())}</text>
-            <text x="${p.x}" y="${p.y + 39}" text-anchor="middle" fill="#ececef" font-size="12" font-weight="600">${esc(n.name)}</text>
-            <text x="${p.x}" y="${p.y + 52}" text-anchor="middle" fill="#71717a" font-size="10">${esc(n.world)}</text>
-          </g>
-        `;
-      }).join('');
-
-      canvas.innerHTML = `<svg viewBox="0 0 ${w} ${h}">${linesSvg}${nodesSvg}</svg>`;
-      canvas.querySelectorAll('.g-node').forEach(g => {
-        g.onclick = () => {
-          if (g.dataset.gpath) {
-            setView('files');
-            openFileInEditor(g.dataset.gpath);
-          } else {
-            toast(`Герой «${g.dataset.gname}» упомянут в Матрице связей`);
-          }
-        };
-      });
-    }
-
-    details.innerHTML = `
-      <div class="card">
-        <h3>🔗 Связи персонажей (${edges.length})</h3>
-        <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto">
-          ${edges.length ? edges.map(e => `<div style="font-size:12px;padding:6px 8px;background:var(--bg2);border-radius:7px"><b>${esc(e.from)}</b> ↔ <b>${esc(e.to)}</b>: <span style="color:var(--accent2)">${esc(e.label)}</span></div>`).join('') : '<span style="font-size:12px;color:var(--txt3)">Добавьте строки формата «- Герой А — Герой Б: союзники» в Матрица_Связей.md</span>'}
-        </div>
-      </div>
-      <div class="card">
-        <h3>⏳ Мульти-таймлайн (${data.timelineLines.length})</h3>
-        <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;font-size:12px">
-          ${data.timelineLines.length ? data.timelineLines.map(t => `<div style="padding:5px 8px;border-left:2px solid var(--info);background:var(--bg2);border-radius:4px">${esc(t)}</div>`).join('') : '<span style="font-size:12px;color:var(--txt3)">Заполните файл Таймлайн.md для отображения хронологии.</span>'}
-        </div>
-      </div>
-      <div class="card">
-        <h3>🔫 Ружья Чехова (${data.gunsCharged.length} / ${data.gunsFired.length})</h3>
-        <div style="margin-top:8px;font-size:12px;display:flex;flex-direction:column;gap:5px">
-          ${data.gunsCharged.map(g => `<div style="color:var(--warn)">🟠 Заряжено: <b>${esc(g)}</b></div>`).join('')}
-          ${data.gunsFired.map(g => `<div style="color:var(--ok)">🟢 Выстрелило: ${esc(g)}</div>`).join('')}
-          ${(!data.gunsCharged.length && !data.gunsFired.length) ? '<span style="color:var(--txt3)">Пока нет карточек в папках Ружья_Чехова.</span>' : ''}
-        </div>
-      </div>
-    `;
-  }
-
   async function renderSketches() {
     const grid = $('sketchGrid');
     if (!grid) return;
     const u = GH.activeUniv;
-    const files = GH.tree.filter(f => f.path.startsWith(`${u}/07_Мастерская_Набросков/`) && f.path.endsWith('.md'));
+    const files = GH.tree.filter(f => (f.path.startsWith(`${u}/06_Мастерская_Черновиков/`) || f.path.startsWith(`${u}/07_Мастерская_Набросков/`)) && f.path.endsWith('.md') && !f.path.endsWith('README.md'));
     if (!files.length) {
-      grid.innerHTML = '<div class="empty-msg">В Мастерской пока пусто. Создайте первый набросок сверху!</div>';
+      grid.innerHTML = '<div class="empty-msg">В Мастерской пока пусто. Создайте первый черновик сверху!</div>';
       return;
     }
     grid.innerHTML = files.map(f => {
-      const parts = f.path.replace(`${u}/07_Мастерская_Набросков/`, '').split('/');
+      const parts = f.path.replace(/^[^/]+\/\d+_Мастерская_[^/]+\//, '').split('/');
       const chk = ST.selectedSketches.has(f.path) ? 'checked' : '';
       return `<div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between">
@@ -1078,10 +809,10 @@
     grid.querySelectorAll('[data-promote]').forEach(b => b.onclick = async () => {
       const book = $('selBook')?.value;
       if (!book) { toast('Сначала выберите Активную Книгу в левой панели!'); return; }
-      const src = await ghApi.readFile(b.dataset.promote);
+      const src = await ghApi.readFile(b.dataset.promote, false);
       const name = b.dataset.promote.split('/').pop();
       const target = `${book.replace('/_index.md', '')}/${name}`;
-      await ghApi.writeFile(target, src.text, `Перенос наброска в чистовик: ${name}`);
+      await ghApi.writeFile(target, src.text, `Перенос черновика в чистовик: ${name}`);
       toast(`Перенесено в ${target}!`);
     });
   }
@@ -1090,15 +821,16 @@
     const grid = $('cardsGrid');
     if (!grid) return;
     const u = GH.activeUniv;
-    const chars = GH.tree.filter(f => f.path.startsWith(`${u}/03_Персонажи_и_Варианты/`) && (f.path.endsWith('_index.md') || f.path.split('/').length === 3));
+    const chars = GH.tree.filter(f => (f.path.startsWith(`${u}/02_Персонажи/`) || f.path.startsWith(`${u}/03_Персонажи_и_Варианты/`)) && (f.path.endsWith('_index.md') || f.path.split('/').length === 3) && !f.path.endsWith('README.md'));
     if (!chars.length) {
       grid.innerHTML = '<div class="empty-msg">Персонажей пока нет. Нажмите «+ Новый герой» сверху.</div>';
       return;
     }
+    const loaded = await ghApi.readMany(chars.map(c => c.path), 10, false);
     grid.innerHTML = '';
     for (const c of chars) {
-      const f = await ghApi.readFile(c.path).catch(() => ({ meta: {}, body: '' }));
-      const name = f.meta.title || c.path.replace(`${u}/03_Персонажи_и_Варианты/`, '').replace('/_index.md', '').replace(/\.md$/, '');
+      const f = loaded.get(c.path) || { meta: {}, body: '' };
+      const name = f.meta.title || c.path.replace(/^[^/]+\/\d+_Персонажи[^/]*\//, '').replace('/_index.md', '').replace(/\.md$/, '');
       const card = document.createElement('div');
       card.className = 'card';
       card.innerHTML = `
@@ -1126,7 +858,13 @@
     const treeBox = $('fTree');
     if (!treeBox) return;
     const q = ($('fSearch')?.value || '').trim().toLowerCase();
-    const all = GH.tree.filter(f => (!GH.shieldOn || !ghApi.isSpoilerPath(f.path)) && (!q || f.path.toLowerCase().includes(q)));
+    let matchedPaths = null;
+    if (q) {
+      const contentHits = new Set(ghApi.instantSearch(q, '', GH.shieldOn).map(h => h.path));
+      matchedPaths = new Set(GH.tree.filter(f => f.path.toLowerCase().includes(q) || contentHits.has(f.path)).map(f => f.path));
+    }
+
+    const all = GH.tree.filter(f => (!GH.shieldOn || !ghApi.isSpoilerPath(f.path)) && (!matchedPaths || matchedPaths.has(f.path)));
     const pinned = all.filter(f => ST.pinnedFiles.has(f.path));
     const regular = all.filter(f => !ST.pinnedFiles.has(f.path));
 
@@ -1159,9 +897,9 @@
   async function openFileInEditor(path) {
     const main = $('fMain');
     if (!main) return;
-    main.innerHTML = '<div class="empty-msg">Загрузка файла с GitHub…</div>';
+    main.innerHTML = '<div class="empty-msg">Открываю документ…</div>';
     try {
-      const f = await ghApi.readFile(path, true);
+      const f = await ghApi.readFile(path, false);
       const mdOpts = GH.tree.filter(x => x.path.endsWith('.md') && (!GH.shieldOn || !ghApi.isSpoilerPath(x.path)))
         .map(x => `<option value="${esc(x.path)}">${esc(x.path)}</option>`).join('');
 
@@ -1237,7 +975,7 @@
 
       on('selRefFile', 'change', async function () {
         if ($('refContent')) $('refContent').textContent = 'Загрузка…';
-        const rf = await ghApi.readFile(this.value).catch(() => ({ text: 'Ошибка чтения' }));
+        const rf = await ghApi.readFile(this.value, false).catch(() => ({ text: 'Ошибка чтения' }));
         if ($('refContent')) $('refContent').textContent = rf.text;
       });
 
@@ -1251,8 +989,8 @@
         runNightWatch();
         try {
           await ghApi.writeFile(path, area.value, `Правка файла ${path}`);
-          toast('✅ Сохранено и закоммичено в GitHub!');
-        } catch (e) { toast(`❌ ${e.message}`); }
+          toast('✅ Сохранено в локальный кэш и GitHub!');
+        } catch (e) { toast(`⚠️ Сохранено в кэш (${e.message})`); }
       };
       on('btnFileSave', 'click', saveFn);
       on('btnFileArchive', 'click', async () => {
@@ -1312,9 +1050,15 @@
     document.querySelectorAll('#modeBox .m-btn').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   }
 
-  function init() {
+  async function init() {
     if (ST.initialized) return;
     ST.initialized = true;
+
+    window.addEventListener('omni-sync-status', e => {
+      const { state, text } = e.detail || {};
+      if ($('ghDot')) $('ghDot').className = `dot ${state || ''}`;
+      if ($('ghStat') && text) $('ghStat').textContent = text;
+    });
 
     initThemeStudio();
     ghApi.loadCfg();
@@ -1365,7 +1109,7 @@
       const p = `00_Издательство_и_Межмирье/00_Inbox_Входящие/Идея_${Date.now()}.md`;
       await ghApi.writeFile(p, `# Быстрая заметка (${new Date().toLocaleString('ru-RU')})\n\n${txt}\n`, 'Быстрая заметка на ходу');
       if ($('ideaModal')) $('ideaModal').style.display = 'none';
-      toast('⚡ Заметка отправлена в Inbox!');
+      toast('⚡ Заметка отправлена в Inbox и кэш!');
     });
 
     on('btnSprint', 'click', () => {
@@ -1392,18 +1136,14 @@
       }, 1000);
     });
 
-    on('btnRefreshGraph', 'click', renderGraphView);
-    on('btnEditMatrix', 'click', () => { setView('files'); openFileInEditor(`${GH.activeUniv}/00_Ядро_и_Память/Матрица_Связей.md`); });
-    on('btnEditTimeline', 'click', () => { setView('files'); openFileInEditor(`${GH.activeUniv}/00_Ядро_и_Память/Таймлайн.md`); });
-
     on('btnStitchSketches', 'click', () => {
       const paths = Array.from(ST.selectedSketches);
-      if (paths.length < 2) { toast('Отметьте галочками минимум 2 наброска!'); return; }
+      if (paths.length < 2) { toast('Отметьте галочками минимум 2 черновика!'); return; }
       ST.extraContext = new Set([...ST.extraContext, ...paths]);
       setMode('writer');
       setView('chat');
       renderContextPills();
-      if ($('chatInput')) $('chatInput').value = 'Сшей прикреплённые наброски в единую связную главу: выровняй стыки, время суток и сохрани единый стиль.';
+      if ($('chatInput')) $('chatInput').value = 'Сшей прикреплённые черновики в единую связную главу: выровняй стыки, время суток и сохрани единый стиль.';
       sendMessage();
     });
 
@@ -1414,7 +1154,6 @@
       if (!confirm(`Заменить «${f}» на «${w}» во всех файлах активной Вселенной?`)) return;
       try {
         const res = await studioTools.globalReplaceAll(f, w);
-        await ghApi.syncTree();
         toast(`✅ Заменено совпадений: ${res.totalHits} (в ${res.changedFiles} файлах)`);
       } catch (err) { toast(`❌ ${err.message}`); }
     });
@@ -1478,7 +1217,13 @@
       localStorage.setItem('omni.keypool_list', JSON.stringify(AI.pool));
       localStorage.setItem('omni.role_models', JSON.stringify(AI.roleModels));
       if (window.vaultLock) await window.vaultLock.saveEncryptedVault();
-      await connectVault();
+      await connectVault(false);
+    });
+
+    on('btnReindexDb', 'click', async () => {
+      toast('⚡ Очищаю и переиндексирую локальный кэш IndexedDB…');
+      await ghApi.clearLocalCache();
+      await connectVault(true);
     });
 
     on('btnExportKeys', 'click', () => {
@@ -1520,27 +1265,27 @@
         }
         renderKeysUI();
         if (window.vaultLock) await window.vaultLock.saveEncryptedVault();
-        await connectVault();
+        await connectVault(false);
         toast('Все ключи и ролевые настройки загружены!');
       } catch (err) { toast('Ошибка чтения файла ключей'); }
     });
 
-    on('btnSync', 'click', connectVault);
+    on('btnSync', 'click', () => connectVault(false));
     on('btnScaffold', 'click', async () => {
-      toast('Создаю базовые системные файлы…');
+      toast('🏗 Создаю недостающие корни папок и базовые файлы…');
       const n = await ghApi.scaffoldBaseFiles();
-      await connectVault();
-      toast(`Создано файлов: ${n}`);
+      refreshSelectors();
+      toast(`✅ Создано новых корней/файлов: ${n}`);
     });
 
     on('btnNewSketch', 'click', async () => {
-      const title = ($('skTitle')?.value || '').trim() || `Набросок_${Date.now()}`;
+      const title = ($('skTitle')?.value || '').trim() || `Черновик_${Date.now()}`;
       const folder = $('skType')?.value || '02_Сырые_Сцены_и_Диалоги';
       const path = `${GH.activeUniv}/07_Мастерская_Набросков/${folder}/${title.replace(/\s+/g, '_')}.md`;
-      await ghApi.writeFile(path, `---\ntitle: ${title}\ntype: набросок\nstatus: идея\n---\n\n# ${title}\n\n`, 'Новый набросок');
+      await ghApi.writeFile(path, `---\ntitle: ${title}\ntype: черновик\nstatus: идея\n---\n\n# ${title}\n\n`, 'Новый черновик');
       if ($('skTitle')) $('skTitle').value = '';
       renderSketches();
-      toast('Набросок создан!');
+      toast('Черновик создан!');
     });
 
     on('btnCreateChar', 'click', async () => {
@@ -1551,7 +1296,6 @@
       await ghApi.writeFile(`${base}/_index.md`, `---\ntitle: ${name}\ntype: персона\nhome_world: Мир_База_Отделов\ncurrent_world: Мир_База_Отделов\nvisited_worlds: [Мир_База_Отделов]\nstatus: канон\n---\n\n# ${name}\n\n## Паспорт и Внешность\n\n## Актуальное состояние, травмы и инвентарь\n`, `Новый персонаж: ${name}`);
       await ghApi.writeFile(`${base}/Речевой_Портрет_RP.md`, `# Речевой портрет: ${name}\n\n- Манера речи:\n`, 'Речь персонажа');
       await ghApi.writeFile(`${base}/_secret_Тайны_и_Спойлеры.md`, `# Скрытые мотивы и тайны: ${name}\n\n`, 'Секретный файл персонажа');
-      await ghApi.syncTree();
       refreshSelectors();
       renderCards();
       toast(`Папка персонажа «${name}» создана!`);
@@ -1562,7 +1306,6 @@
       if (!p) return;
       const full = `${GH.activeUniv}/${p}`;
       await ghApi.writeFile(full, `# Новый документ\n\n`, 'Создание файла');
-      await ghApi.syncTree();
       renderFileTree();
       openFileInEditor(full);
     });
@@ -1586,8 +1329,20 @@
       renderMessages();
     }
     renderContextPills();
-    if (GH.cfg.repo && GH.cfg.token) connectVault();
-    else setView('settings');
+
+    /* Мгновенный холодный старт из IndexedDB + фоновая дельта-синхронизация */
+    if (GH.cfg.repo && GH.cfg.token) {
+      const hadCache = await ghApi.hydrateFromLocalDB();
+      if (hadCache) {
+        if ($('ghDot')) $('ghDot').className = 'dot ok';
+        if ($('ghStat')) $('ghStat').textContent = `${GH.cfg.repo} (${GH.tree.length} ф. · кэш)`;
+        refreshSelectors();
+        renderMessages();
+      }
+      connectVault(false);
+    } else {
+      setView('settings');
+    }
   }
 
   async function downloadCompiledBook(fmt) {
@@ -1604,14 +1359,10 @@
     } catch (e) { toast(`❌ ${e.message}`); }
   }
 
-  async function connectVault() {
+  async function connectVault(forceFull = false) {
     try {
-      if ($('ghStat')) $('ghStat').textContent = 'Подключение…';
-      await ghApi.syncTree();
-      if ($('ghDot')) $('ghDot').className = 'dot ok';
-      if ($('ghStat')) $('ghStat').textContent = `${GH.cfg.repo} (${GH.tree.length} файлов)`;
+      await ghApi.syncTree(forceFull);
       refreshSelectors();
-      toast('База успешно подключена!');
     } catch (e) {
       if ($('ghDot')) $('ghDot').className = 'dot err';
       if ($('ghStat')) $('ghStat').textContent = 'Ошибка подключения';

@@ -1,4 +1,4 @@
-/** AI-ROUTER · Pro 2.3: Закрепление ИИ за ролями, Ротатор ключей (Cooldown), @Специалисты, Консилиум и Gemini+Qwen Tools **/
+/** AI-ROUTER · v3.0: Сверхбыстрый Streaming, Ротатор ключей (Cooldown), @Специалисты, Консилиум и Tools **/
 (function () {
   'use strict';
 
@@ -124,126 +124,46 @@
     }
   };
 
-  /* ---------- Детектор @Специалистов и авторских команд ---------- */
   const SMART_COMMANDS = [
+    { id: 'council', badge: '🏛 Совет 3-х Моделей (Консилиум)', re: /^@консилиум\b/i, isCouncil: true, role: 'logic', directive: '' },
     {
-      id: 'council',
-      badge: '🏛 Совет 3-х Моделей (Консилиум)',
-      re: /^@консилиум\b/i,
-      isCouncil: true,
-      role: 'logic',
-      directive: ''
+      id: 'devil', badge: '😈 Адвокат Дьявола (Поиск уязвимостей)', re: /^@дьявол\b/i, role: 'logic',
+      directive: 'РЕЖИМ «АДВОКАТ ДЬЯВОЛА»: Найди 5 слабых мест, логических дыр или способов сломать предложенный сюжетный ход в будущих главах и предложи, как заранее закрыть каждую дыру.'
     },
     {
-      id: 'devil',
-      badge: '😈 Адвокат Дьявола (Поиск уязвимостей)',
-      re: /^@дьявол\b/i,
-      role: 'logic',
-      directive: 'РЕЖИМ «АДВОКАТ ДЬЯВОЛА»: Встань на сторону самого придирчивого критика и найди 5 слабых мест, логических дыр или способов сломать предложенный сюжетный ход в будущих главах. Предложи, как заранее закрыть каждую дыру.'
+      id: 'art', badge: '🎨 Генератор Промпта для Иллюстрации', re: /^@арт\b/i, role: 'writer',
+      directive: 'РЕЖИМ «АРТ-ДИРЕКТОР»: Вытащи из досье героев внешность, одежду, артефакты и атмосферу Сектора. Составь 2 детальных промпта на английском языке для генерации иллюстраций.'
     },
     {
-      id: 'art',
-      badge: '🎨 Генератор Промпта для Иллюстрации',
-      re: /^@арт\b/i,
-      role: 'writer',
-      directive: 'РЕЖИМ «АРТ-ДИРЕКТОР»: Вытащи из досье героев их точные черты внешности, одежду, артефакты и освещение выбранного Сектора. Составь 2 детализированных промпта на английском языке для генерации иллюстрации (1 — портрет/сцена персонажа, 2 — атмосферный пейзаж локации).'
+      id: 'librarian_mention', badge: '🤖 Вызов: @Библиотекарь', re: /^@библиотекар\w*\b/i, forceTools: true, roleKey: 'librarian', role: 'fast',
+      directive: 'ОБЯЗАТЕЛЬНЫЙ ВЫЗОВ ИНСТРУМЕНТОВ: Ты выделенный Библиотекарь-Сверщик. Вызови search_vault / read_file / write_file / remember_fact и разложи данные по папкам.'
     },
     {
-      id: 'librarian_mention',
-      badge: '🤖 Вызов: @Библиотекарь',
-      re: /^@библиотекар\w*\b/i,
-      forceTools: true,
-      roleKey: 'librarian',
-      role: 'fast',
-      directive: 'ОБЯЗАТЕЛЬНЫЙ ВЫЗОВ ИНСТРУМЕНТОВ: Ты выделенный Библиотекарь-Сверщик. Экономь токены, не пиши длинных вступлений — вызови search_vault / read_file / write_file / remember_fact и разложи данные по папкам Вселенной.'
-    },
-    {
-      id: 'writer_mention',
-      badge: '✍️ Вызов: @Писатель',
-      re: /^@писател\w*\b/i,
-      forceMode: 'writer',
-      roleKey: 'writer',
-      role: 'writer',
+      id: 'writer_mention', badge: '✍️ Вызов: @Писатель', re: /^@писател\w*\b/i, forceMode: 'writer', roleKey: 'writer', role: 'writer',
       directive: 'РЕЖИМ «ПИСАТЕЛЬ»: Напиши живую, атмосферную художественную сцену в стиле автора без нейросетевых штампов.'
     },
     {
-      id: 'critic_mention',
-      badge: '🧐 Вызов: @Критик (Рентген текста)',
-      re: /^@критик\b/i,
-      roleKey: 'canon',
-      role: 'logic',
-      directive: 'РЕЖИМ «ЛИТЕРАТУРНЫЙ КРИТИК»: Сделай рентген текста: 1) баланс действия и диалогов, 2) соответствие Речевому портрету каждого героя, 3) вычистка штампов и канцеляризмов.'
+      id: 'critic_mention', badge: '🧐 Вызов: @Критик (Рентген текста)', re: /^@критик\b/i, roleKey: 'canon', role: 'logic',
+      directive: 'РЕЖИМ «ЛИТЕРАТУРНЫЙ КРИТИК»: Сделай рентген текста: баланс действия и диалогов, голоса героев и вычистка штампов.'
     },
     {
-      id: 'approve',
-      badge: '✅ Команда: УТВЕРЖДАЕМ В КАНОН',
-      re: /утвержда|в\s*канон|записыва|фиксиру|одобря|сохраняй\s*в\s*баз|принято\s*в\s*работу/i,
-      forceTools: true,
-      roleKey: 'canon',
-      role: 'logic',
-      directive: 'ОБЯЗАТЕЛЬНЫЙ ВЫЗОВ ИНСТРУМЕНТОВ: Не пиши отчёт словами до тех пор, пока не вызовешь реальные функции write_file / replace_in_file и remember_fact!'
+      id: 'approve', badge: '✅ Команда: УТВЕРЖДАЕМ В КАНОН', re: /утвержда|в\s*канон|записыва|фиксиру|одобря|сохраняй\s*в\s*баз|принято\s*в\s*работу/i, forceTools: true, roleKey: 'canon', role: 'logic',
+      directive: 'ОБЯЗАТЕЛЬНЫЙ ВЫЗОВ ИНСТРУМЕНТОВ: Вызови реальные функции write_file / replace_in_file и remember_fact для сохранения решений в базу!'
     },
     {
-      id: 'inbox',
-      badge: '📥 Команда: РАЗБОР ВХОДЯЩИХ',
-      re: /разбери\s*(входящ|inbox|архив|базу)|разгрузи\s*(inbox|чат|папк)|сортируй\s*базу|прочитала\s*расположила/i,
-      forceTools: true,
-      roleKey: 'librarian',
-      role: 'fast',
-      directive: 'ОБЯЗАТЕЛЬНЫЙ ВЫЗОВ ИНСТРУМЕНТОВ: Сначала вызови search_vault с query="00_Inbox_Входящие", затем прочитай найденные файлы через read_file и разложи их через write_file.'
+      id: 'sketch', badge: '📝 Команда: В НАБРОСКИ', re: /в\s*наброск|в\s*черновик|накидай\s*сцен|поэпизодник|what[\s-]*if/i, forceTools: true, roleKey: 'draft', role: 'writer',
+      directive: 'ОБЯЗАТЕЛЬНЫЙ ВЫЗОВ ИНСТРУМЕНТОВ: Вызови write_file для сохранения текста в 07_Мастерская_Набросков/.'
     },
     {
-      id: 'sketch',
-      badge: '📝 Команда: В НАБРОСКИ',
-      re: /в\s*наброск|в\s*черновик|накидай\s*сцен|поэпизодник|what[\s-]*if|альтернативн\w*\s*ветк/i,
-      forceTools: true,
-      roleKey: 'draft',
-      role: 'writer',
-      directive: 'ОБЯЗАТЕЛЬНЫЙ ВЫЗОВ ИНСТРУМЕНТОВ: Вызови функцию write_file для сохранения текста в 07_Мастерская_Набросков/.'
+      id: 'promote', badge: '🚀 Команда: В ЧИСТОВИК КНИГИ', re: /в\s*чистовик|перенеси\s*в\s*книг|оформи\s*глав/i, forceTools: true, roleKey: 'writer', role: 'writer',
+      directive: 'ОБЯЗАТЕЛЬНЫЙ ВЫЗОВ ИНСТРУМЕНТОВ: Вызови write_file для записи главы в активную книгу.'
     },
     {
-      id: 'promote',
-      badge: '🚀 Команда: В ЧИСТОВИК КНИГИ',
-      re: /в\s*чистовик|перенеси\s*в\s*книг|оформи\s*глав|повышай\s*до\s*глав/i,
-      forceTools: true,
-      roleKey: 'writer',
-      role: 'writer',
-      directive: 'ОБЯЗАТЕЛЬНЫЙ ВЫЗОВ ИНСТРУМЕНТОВ: Вызови функцию write_file для записи главы в активную книгу.'
-    },
-    {
-      id: 'new_char',
-      badge: '👤 Команда: СОЗДАНИЕ ДОСЬЕ ГЕРОЯ',
-      re: /нов\w*\s*геро|создай\s*(персонаж|досье|анкет)|заведи\s*карточк/i,
-      forceTools: true,
-      roleKey: 'canon',
-      role: 'logic',
-      directive: 'ОБЯЗАТЕЛЬНЫЙ ВЫЗОВ ИНСТРУМЕНТОВ: Вызови функцию write_file для создания _index.md (укажи home_world), Речевой_Портрет_RP.md и _secret_Тайны_и_Спойлеры.md.'
-    },
-    {
-      id: 'gun',
-      badge: '🔫 Команда: РУЖЬЁ ЧЕХОВА',
-      re: /заряди\s*ружь|добавь\s*ружь|ружь\w*\s*выстрелил|загадк\w*\s*книг/i,
-      forceTools: true,
-      roleKey: 'canon',
-      role: 'logic',
-      directive: 'ОБЯЗАТЕЛЬНЫЙ ВЫЗОВ ИНСТРУМЕНТОВ: Вызови функцию write_file для записи карточки загадки в папку Ружья_Чехова/.'
-    },
-    {
-      id: 'audit',
-      badge: '🩺 Команда: АУДИТ КАНОНА',
-      re: /проверь\s*(канон|противореч|цензор|ошибк|связ)|аудит|найди\s*нестыковк/i,
-      forceTools: true,
-      roleKey: 'canon',
-      role: 'logic',
+      id: 'audit', badge: '🩺 Команда: АУДИТ КАНОНА', re: /проверь\s*(канон|противореч|цензор|ошибк|связ)|аудит|найди\s*нестыковк/i, forceTools: true, roleKey: 'canon', role: 'logic',
       directive: 'Проверь тексты на соответствие Канон_и_Законы.md, хронологии и отсутствию запрещённых имён.'
     },
     {
-      id: 'rp_start',
-      badge: '🎭 Команда: РОЛЕВОЙ ОТЫГРЫШ',
-      re: /отыгра|войди\s*в\s*роль|от\s*лица\s+|ответь\s*как\s+|ролев\w*\s*сцен/i,
-      forceMode: 'rp',
-      roleKey: 'rp',
-      role: 'rp',
+      id: 'rp_start', badge: '🎭 Команда: РОЛЕВОЙ ОТЫГРЫШ', re: /отыгра|войди\s*в\s*роль|от\s*лица\s+|ответь\s*как\s+|ролев\w*\s*сцен/i, forceMode: 'rp', roleKey: 'rp', role: 'rp',
       directive: 'Веди живой художественный отыгрыш от лица персонажа, соблюдая Речевой портрет и изоляцию знаний home_world.'
     }
   ];
@@ -256,20 +176,12 @@
     return null;
   }
 
-  /* ---------- Умный ротатор ключей с Cooldown (отдых 60с при Rate Limit) ---------- */
   const KEY_COOLDOWNS = new Map();
-
-  function markKeyCooldown(key, sec = 60) {
-    KEY_COOLDOWNS.set(key, Date.now() + sec * 1000);
-  }
-
+  function markKeyCooldown(key, sec = 60) { KEY_COOLDOWNS.set(key, Date.now() + sec * 1000); }
   function isKeyCooling(key) {
     const until = KEY_COOLDOWNS.get(key);
     if (!until) return false;
-    if (Date.now() > until) {
-      KEY_COOLDOWNS.delete(key);
-      return false;
-    }
+    if (Date.now() > until) { KEY_COOLDOWNS.delete(key); return false; }
     return true;
   }
 
@@ -314,9 +226,7 @@
     }
 
     let avail = getAvailableModels();
-    if (needTools) {
-      avail = [...avail.filter(m => m.tools), ...avail.filter(m => !m.tools)];
-    }
+    if (needTools) avail = [...avail.filter(m => m.tools), ...avail.filter(m => !m.tools)];
     const ordered = [...avail.filter(m => m.role === targetRole), ...avail.filter(m => m.role !== targetRole)];
 
     const rKey = explicitRoleKey || mode;
@@ -342,19 +252,73 @@
   async function fetchWithTimeout(url, opts, externalSignal) {
     if (externalSignal?.aborted) throw new Error('Остановлено пользователем');
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort('timeout'), 28000);
+    const timer = setTimeout(() => ctrl.abort('timeout'), 30000);
     const onAbort = () => ctrl.abort('user');
     if (externalSignal) externalSignal.addEventListener('abort', onAbort, { once: true });
     try {
       return await fetch(url, { ...opts, signal: ctrl.signal });
     } catch (e) {
       if (externalSignal?.aborted || ctrl.signal.reason === 'user') throw new Error('Остановлено пользователем');
-      if (e.name === 'AbortError' || ctrl.signal.reason === 'timeout') throw new Error('Таймаут (28с) — переключаю модель');
+      if (e.name === 'AbortError' || ctrl.signal.reason === 'timeout') throw new Error('Таймаут (30с) — переключаю модель');
       throw e;
     } finally {
       clearTimeout(timer);
       if (externalSignal) externalSignal.removeEventListener('abort', onAbort);
     }
+  }
+
+  /* ---------- Сверхбыстрый потоковый вызов (Streaming SSE) для мгновенного отклика ---------- */
+  async function callOpenAIStream(url, headers, payload, onChunk, signal) {
+    const res = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ...payload, stream: true })
+    }, signal);
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      const err = new Error(errData.error?.message || `HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let fullText = '';
+    let fullReason = '';
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:')) continue;
+        const jsonStr = trimmed.slice(5).trim();
+        if (jsonStr === '[DONE]') continue;
+        try {
+          const parsed = JSON.parse(jsonStr);
+          const delta = parsed.choices?.[0]?.delta || {};
+          if (delta.reasoning_content) fullReason += delta.reasoning_content;
+          if (delta.content) {
+            fullText += delta.content;
+            if (onChunk) onChunk(parseThinking(fullText).text);
+          }
+        } catch (e) {}
+      }
+    }
+
+    const clean = parseThinking(fullText);
+    return {
+      text: clean.text,
+      thought: [fullReason, clean.thought].filter(Boolean).join('\n'),
+      toolCalls: [],
+      rawMsg: { role: 'assistant', content: clean.text }
+    };
   }
 
   async function callGeminiWithTools(modelName, key, messages, toolsSpec, temperature, signal, forceAnyTool = false) {
@@ -386,9 +350,7 @@
           parameters: t.function.parameters
         }))
       }];
-      if (forceAnyTool) {
-        body.toolConfig = { functionCallingConfig: { mode: 'ANY' } };
-      }
+      if (forceAnyTool) body.toolConfig = { functionCallingConfig: { mode: 'ANY' } };
     }
 
     const gemBase = d('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy8=');
@@ -435,7 +397,7 @@
     };
   }
 
-  async function callSingleModel(modelId, messages, toolsSpec, temperature = 0.65, signal, forceAnyTool = false) {
+  async function callSingleModel(modelId, messages, toolsSpec, temperature = 0.65, signal, forceAnyTool = false, onChunk = null) {
     const idx = modelId.indexOf(':');
     const prov = modelId.slice(0, idx);
     const modelName = modelId.slice(idx + 1);
@@ -449,7 +411,9 @@
       if (signal?.aborted) throw new Error('Остановлено пользователем');
       try {
         if (prov === 'gem') {
-          return await callGeminiWithTools(modelName, key, messages, toolsSpec, temperature, signal, forceAnyTool);
+          const out = await callGeminiWithTools(modelName, key, messages, toolsSpec, temperature, signal, forceAnyTool);
+          if (out.text && onChunk) onChunk(out.text);
+          return out;
         }
 
         if (prov === 'anthropic') {
@@ -472,6 +436,7 @@
           }
           const rawOut = data.content?.map(c => c.text).join('') || '';
           const parsed = parseThinking(rawOut);
+          if (parsed.text && onChunk) onChunk(parsed.text);
           return { text: parsed.text, thought: parsed.thought, toolCalls: [], rawMsg: { role: 'assistant', content: parsed.text } };
         }
 
@@ -484,8 +449,19 @@
           headers['X-Title'] = 'Omniverse Studio';
         }
 
+        const useTools = toolsSpec && toolsSpec.length && !['samba', 'perplexity', 'cohere', 'or', 'cerebras'].includes(prov);
         const payload = { model: modelName, messages, temperature };
-        if (toolsSpec && toolsSpec.length && !['samba', 'perplexity', 'cohere', 'or', 'cerebras'].includes(prov)) {
+
+        if (!useTools && onChunk) {
+          try {
+            return await callOpenAIStream(epUrl, headers, payload, onChunk, signal);
+          } catch (streamErr) {
+            if (streamErr.status === 429) markKeyCooldown(key, 60);
+            throw streamErr;
+          }
+        }
+
+        if (useTools) {
           payload.tools = toolsSpec;
           payload.tool_choice = forceAnyTool ? 'required' : 'auto';
         }
@@ -500,6 +476,7 @@
         const msg = data.choices?.[0]?.message || {};
         const parsed = parseThinking(msg.content || '');
         const reasoning = msg.reasoning_content || parsed.thought;
+        if (parsed.text && onChunk) onChunk(parsed.text);
         return {
           text: parsed.text,
           thought: reasoning,
@@ -514,7 +491,6 @@
     throw lastKeyErr || new Error(`Ошибка провайдера ${prov}`);
   }
 
-  /* ---------- Режим «🏛 Консилиум» (3 разные модели спорят над одной задачей) ---------- */
   async function runCouncil(messages, onStep, signal) {
     const avail = getAvailableModels();
     if (!avail.length) throw new Error('Добавьте хотя бы один ключ ИИ!');
@@ -540,8 +516,9 @@
         messages[messages.length - 1]
       ];
       try {
-        const out = await callSingleModel(m.id, subMsgs, [], 0.7, signal, false);
+        const out = await callSingleModel(m.id, subMsgs, [], 0.7, signal, false, null);
         blocks.push(`### ${r.title} (${m.label})\n${out.text}`);
+        if (onStep) onStep({ type: 'chunk', text: blocks.join('\n\n---\n\n') });
       } catch (e) {
         blocks.push(`### ${r.title}\n*(Модель временно недоступна: ${e.message})*`);
       }
@@ -555,7 +532,6 @@
     };
   }
 
-  /* ---------- Главный агентный цикл ---------- */
   async function generateAgentic(messages, mode, toolsSpec, temperature, onStep, signal, explicitRoleKey = null) {
     const lastUserText = messages[messages.length - 1]?.content || '';
     const cmd = detectCommand(lastUserText);
@@ -565,7 +541,7 @@
       return await runCouncil(messages, onStep, signal);
     }
 
-    const needTools = !!(cmd?.forceTools || mode === 'canon' || mode === 'draft');
+    const needTools = !!(cmd?.forceTools || mode === 'canon');
     const activeTools = needTools ? toolsSpec : [];
 
     if (cmd) {
@@ -588,7 +564,7 @@
     });
 
     if (!candidates.length) {
-      throw new Error('Нет активных ключей ИИ! Нажмите «+ Добавить ключ» во вкладке «⚙️ Ключи и Роли».');
+      throw new Error('Нет активных ключей ИИ! Нажмите «+ Добавить ключ» во вкладке «⚙️ Ключи и База».');
     }
 
     let chosenCand = null;
@@ -599,7 +575,10 @@
       if (signal?.aborted) throw new Error('Остановлено пользователем');
       try {
         if (onStep) onStep({ type: 'status', text: `Подключаю модель ${cand.label}…` });
-        firstOut = await callSingleModel(cand.id, messages, activeTools, temperature, signal, !!cmd?.forceTools);
+        firstOut = await callSingleModel(
+          cand.id, messages, activeTools, temperature, signal, !!cmd?.forceTools,
+          txt => { if (onStep) onStep({ type: 'chunk', text: txt, speaker: cand.label }); }
+        );
         chosenCand = cand;
         break;
       } catch (e) {
@@ -619,9 +598,7 @@
     while (currentOut.toolCalls && currentOut.toolCalls.length && stepCount < 10) {
       if (signal?.aborted) throw new Error('Остановлено пользователем');
       stepCount++;
-      if (currentOut.thought && onStep) {
-        onStep({ type: 'think', text: currentOut.thought });
-      }
+      if (currentOut.thought && onStep) onStep({ type: 'think', text: currentOut.thought });
       loopMsgs.push(currentOut.rawMsg);
 
       for (const tc of currentOut.toolCalls) {
@@ -647,13 +624,14 @@
       }
 
       if (signal?.aborted) throw new Error('Остановлено пользователем');
-      if (onStep) onStep({ type: 'status', text: `Анализирую результаты шага ${stepCount}…` });
-      currentOut = await callSingleModel(chosenCand.id, loopMsgs, activeTools, temperature, signal, false);
+      if (onStep) onStep({ type: 'status', text: `Завершаю шаг ${stepCount}…` });
+      currentOut = await callSingleModel(
+        chosenCand.id, loopMsgs, activeTools, temperature, signal, false,
+        txt => { if (onStep) onStep({ type: 'chunk', text: txt, speaker: chosenCand.label }); }
+      );
     }
 
-    if (currentOut.thought && onStep) {
-      onStep({ type: 'think', text: currentOut.thought });
-    }
+    if (currentOut.thought && onStep) onStep({ type: 'think', text: currentOut.thought });
 
     return {
       text: currentOut.text || 'Готово.',
@@ -665,5 +643,5 @@
 
   window.PROVIDERS = PROVIDERS;
   window.AI = AI;
-  window.aiRouter = { generateAgentic, detectCommand, getAvailableModels, findModelLabel };
+  window.aiRouter = { generateAgentic, detectCommand, getAvailableModels, findModelLabel, callSingleModel };
 })();

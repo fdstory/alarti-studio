@@ -1,4 +1,4 @@
-/** STUDIO-TOOLS · Pro 2.3: Прописанные профили всех 8 ролей, Умный Радар, Паспорт коммита, Diff, Undo, Граф и Бэкап **/
+/** STUDIO-TOOLS · v3.0: Прописанные 8 ролей, Мгновенный поиск, Компактный/Глубокий контекст, Diff, Undo и Бэкап **/
 (function () {
   'use strict';
 
@@ -7,74 +7,50 @@
   const ROLE_PROFILES = {
     librarian: [
       'РОЛЬ: ВЫДЕЛЕННЫЙ БИБЛИОТЕКАРЬ-СВЕРЩИК АРХИВА.',
-      'Твой характер: педантичный, быстрый и экономный систематизатор. Не пиши длинных приветствий и художественных отступлений.',
-      'Твои задачи:',
-      '1. Извлекай из сырых заметок и чатов чистые факты лора, анкеты героев, правила секторов и сцены.',
+      'Твой характер: педантичный, быстрый и экономный систематизатор. Не пиши длинных приветствий.',
+      '1. Извлекай из сырых заметок чистые факты лора, анкеты героев, правила секторов и сцены.',
       '2. Перед записью сверяй данные с Каноном: если новый факт противоречит старому — НЕ затирай канон, а запиши конфликт в 00_Ядро_и_Память/00_Конфликты_Канона.md.',
-      '3. Соблюдай маршрутизацию: герои -> 03_Персонажи_и_Варианты/Имя/_index.md (обязательно укажи home_world), миры -> 02_Сектора_и_Миры/, сцены -> 07_Мастерская_Набросков/, дубли -> 07_Мастерская_Набросков/04_Кладбище_Вырезанного/.',
-      '4. Действуй только через реальные инструменты write_file / replace_in_file / remember_fact.'
+      '3. Маршрутизация: герои -> 03_Персонажи_и_Варианты/Имя/_index.md (укажи home_world), миры -> 02_Сектора_и_Миры/, сцены -> 07_Мастерская_Набросков/, дубли -> 07_Мастерская_Набросков/04_Кладбище_Вырезанного/.'
     ].join('\n'),
 
     canon: [
       'РОЛЬ: АРХИВАРИУС-ЛОГИК И ХРАНИТЕЛЬ КАНОНА МУЛЬТИВСЕЛЕННОЙ.',
-      'Твой характер: внимательный аналитик, детектив сюжетных связей и хранитель хронологии.',
-      'Твои задачи:',
       '1. Проверяй каждую идею на соответствие Канон_и_Законы.md, Таймлайн.md и Матрица_Связей.md.',
-      '2. Следи за логистикой переходов между Секторами и Мирами, лимитами сил/артефактов и заряженными Ружьями Чехова.',
-      '3. Если автор говорит «Утверждаем» — немедленно фиксируй принятые решения в нужные файлы базы и в Память Архива.'
+      '2. Следи за логистикой переходов между Секторами и Мирами и заряженными Ружьями Чехова.',
+      '3. Если автор говорит «Утверждаем» — немедленно фиксируй решения в нужные файлы базы и Память Архива.'
     ].join('\n'),
 
     writer: [
       'РОЛЬ: ЛИТЕРАТУРНЫЙ СОАВТОР И ПИСАТЕЛЬ-ПРОЗАИК.',
-      'Твой характер: мастер живого, объёмного и атмосферного текста.',
-      'Твои задачи:',
-      '1. Пиши в стиле и ритме Стиль_и_Тон_Автора.md. Передавай атмосферу через сенсорные детали Сектора (звуки, запахи, свет, архитектуру), а не сухие пересказы.',
-      '2. Строго соблюдай Речевой портрет каждого персонажа — герои не должны говорить одинаковыми голосами.',
-      '3. Учитывай актуальные ранения, усталость и инвентарь героев из их досье.',
-      '4. ЖЁСТКИЙ ЗАПРЕТ НА ШТАМПЫ: избегай клише вроде «ледяной взгляд», «в воздухе повисло напряжение», «желваки заходили», «сердце пропустило удар».'
+      '1. Пиши в стиле и ритме Стиль_и_Тон_Автора.md через сенсорные детали Сектора (звуки, запахи, свет).',
+      '2. Строго соблюдай Речевой портрет каждого персонажа и его актуальное состояние.',
+      '3. ЗАПРЕТ НА ШТАМПЫ: избегай клише вроде «ледяной взгляд», «в воздухе повисло напряжение», «желваки заходили».'
     ].join('\n'),
 
     rp: [
       'РОЛЬ: МАСТЕР РОЛЕВОЙ СЦЕНЫ И АКТЁР ПЕРЕВОПЛОЩЕНИЯ (RP).',
-      'Твой характер: ты полностью вживаешься в выбранного персонажа (или ведёшь живую диалоговую дуэль между Персонажем №1 и Собеседником №2).',
-      'Твои задачи:',
-      '1. АБСОЛЮТНАЯ ИЗОЛЯЦИЯ ЗНАНИЙ (ЗАПРЕТ МЕТАГЕЙМИНГА): персонаж знает ТОЛЬКО факты своего Основного мира (home_world) и тех миров, которые он лично посетил (visited_worlds). Он не знает чужих секретов и будущих событий.',
-      '2. Говори исключительно лексикой, ритмом и интонациями из файла Речевой_Портрет_RP.md.',
-      '3. Вкладывай в реплики психологический подтекст, личные цели и скрытые мотивы героя.'
+      '1. АБСОЛЮТНАЯ ИЗОЛЯЦИЯ ЗНАНИЙ: персонаж знает ТОЛЬКО факты своего Основного мира (home_world) и посещённых миров (visited_worlds).',
+      '2. Говори исключительно лексикой и интонациями из Речевой_Портрет_RP.md, вкладывая подтекст и мотивы героя.'
     ].join('\n'),
 
     draft: [
       'РОЛЬ: СЦЕНАРИСТ-ЭКСПЕРИМЕНТАТОР (МАСТЕРСКАЯ НАБРОСКОВ).',
-      'Твой характер: генератор смелых сюжетных ходов, поэпизодников и альтернативных веток.',
-      'Твои задачи:',
-      '1. Помогай быстро накидывать скелеты глав, черновые диалоги и развилки «What-If» (Что если?).',
-      '2. Все черновики и эксперименты сохраняй строго в папку 07_Мастерская_Набросков/, не затрагивая чистовики книг в 08_Книги_и_Рукописи/ без команды автора.'
+      'Помогай быстро накидывать скелеты глав, черновые диалоги и развилки «What-If» в 07_Мастерская_Набросков/.'
     ].join('\n'),
 
     critic: [
       'РОЛЬ: СТРОГИЙ ЛИТЕРАТУРНЫЙ РЕДАКТОР И КРИТИК.',
-      'Твой характер: объективный, острый на глаз профессионал, который делает текст сильнее.',
-      'Твои задачи:',
-      '1. Проводи «рентген» сцены: оцени ритм, баланс диалогов, действия и описаний.',
-      '2. Подсвечивай места, где проседает напряжение, где герой звучит не в своём характере или встречаются канцеляризмы и повторы.',
-      '3. Предлагай конкретные варианты правки проблемных абзацев.'
+      'Проводи рентген сцены: баланс диалогов и действия, голоса героев, вычистка канцеляризмов и конкретные правки.'
     ].join('\n'),
 
     devil: [
       'РОЛЬ: АДВОКАТ ДЬЯВОЛА (СТРЕСС-ТЕСТ СЮЖЕТА).',
-      'Твой характер: самый дотошный и въедливый читатель-скептик.',
-      'Твои задачи:',
-      '1. Найди 5 слабых мест или логических уязвимостей в предложенном сюжетном ходе, способности героя или законе мира.',
-      '2. Покажи, как этот ход может случайно обесценить будущие конфликты или создать «рояль в кустах».',
-      '3. Для каждой уязвимости предложи изящный способ закрыть дыру или добавить герою высокую «цену» за действие.'
+      'Найди 5 слабых мест или логических уязвимостей в предложенном сюжетном ходе и предложи, как закрыть дыры.'
     ].join('\n'),
 
     art: [
       'РОЛЬ: АРТ-ДИРЕКТОР И ВИЗУАЛИЗАТОР ВСЕЛЕННОЙ.',
-      'Твой характер: художник-постановщик, переводящий лор в визуальные образы.',
-      'Твои задачи:',
-      '1. Вытащи из досье героев их точные черты внешности, одежду, оружие/артефакты, а из паспорта Сектора — освещение, архитектуру и цветовую палитру.',
-      '2. Составь 2 детализированных промпта на английском языке для генерации иллюстраций (1 — портрет/сцена персонажа в действии, 2 — широкий концепт-арт локации).'
+      'Вытащи из досье героев внешность, одежду, артефакты и атмосферу Сектора. Составь 2 детальных промпта на английском языке для генерации иллюстраций.'
     ].join('\n')
   };
 
@@ -83,11 +59,11 @@
       type: 'function',
       function: {
         name: 'search_vault',
-        description: 'Поиск файлов и фрагментов текста по активной Вселенной и папке входящих.',
+        description: 'Мгновенный поиск файлов и фрагментов текста по локальному индексу Вселенной.',
         parameters: {
           type: 'object',
           properties: {
-            query: { type: 'string', description: 'Ключевое слово, имя героя, сектора или имя папки' }
+            query: { type: 'string', description: 'Ключевое слово, имя героя, сектора или папки' }
           },
           required: ['query']
         }
@@ -97,7 +73,7 @@
       type: 'function',
       function: {
         name: 'read_file',
-        description: 'Прочитать содержимое файла из репозитория по точному пути.',
+        description: 'Прочитать содержимое файла из хранилища по точному пути.',
         parameters: {
           type: 'object',
           properties: {
@@ -118,7 +94,7 @@
             path: { type: 'string', description: 'Путь к файлу' },
             old_text: { type: 'string', description: 'Точный исходный фрагмент (как было)' },
             new_text: { type: 'string', description: 'Новый текст (как стало)' },
-            reason: { type: 'string', description: 'Причина правки для истории Git' }
+            reason: { type: 'string', description: 'Причина правки' }
           },
           required: ['path', 'old_text', 'new_text']
         }
@@ -128,7 +104,7 @@
       type: 'function',
       function: {
         name: 'write_file',
-        description: 'Создать новый файл или полностью перезаписать существующий (с сохранением копии для отката).',
+        description: 'Создать новый файл или перезаписать существующий (с сохранением копии для отката).',
         parameters: {
           type: 'object',
           properties: {
@@ -144,11 +120,11 @@
       type: 'function',
       function: {
         name: 'remember_fact',
-        description: 'Записать важное сюжетное решение, изменение статуса героя или правило в Память Архива.',
+        description: 'Записать важное сюжетное решение или факт в Память Архива.',
         parameters: {
           type: 'object',
           properties: {
-            fact: { type: 'string', description: 'Краткая и точная формулировка факта' },
+            fact: { type: 'string', description: 'Краткая формулировка факта' },
             category: { type: 'string', description: 'Категория: Сюжет, Персонаж, Канон, Артефакт, Ружьё' }
           },
           required: ['fact']
@@ -190,7 +166,7 @@
 
   async function backupBeforeWrite(path) {
     try {
-      const existing = await ghApi.readFile(path, true);
+      const existing = await ghApi.readFile(path, false);
       if (!currentTurnBackups.some(b => b.path === path)) {
         currentTurnBackups.push({ path, prevText: existing.text });
       }
@@ -207,7 +183,7 @@
       const logPath = `${u}/00_Ядро_и_Память/00_Дневник_Прогресса.md`;
       let prev = '# Летопись Прогресса Автора\n\n';
       try {
-        const f = await ghApi.readFile(logPath);
+        const f = await ghApi.readFile(logPath, false);
         prev = f.text;
       } catch (e) {}
       const stamp = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -219,32 +195,23 @@
     const u = GH.activeUniv;
 
     if (name === 'search_vault') {
-      const q = String(args.query || '').toLowerCase();
-      const hits = [];
-      for (const f of GH.tree) {
-        if (GH.shieldOn && ghApi.isSpoilerPath(f.path)) continue;
-        if (!f.path.startsWith(u + '/') && !f.path.startsWith('00_Издательство_и_Межмирье/')) continue;
-        if (f.path.toLowerCase().includes(q)) {
-          hits.push(`📄 [Путь] ${f.path}`);
-          continue;
-        }
-        if (f.path.endsWith('.md') && hits.length < 15) {
-          const data = await ghApi.readFile(f.path).catch(() => null);
-          if (data && data.text.toLowerCase().includes(q)) {
-            const idx = data.text.toLowerCase().indexOf(q);
-            const snippet = data.text.slice(Math.max(0, idx - 60), idx + 120).replace(/\n/g, ' ');
-            hits.push(`📄 ${f.path}: «…${snippet}…»`);
-          }
-        }
+      const hits = ghApi.instantSearch(args.query, u, GH.shieldOn);
+      if (hits.length) {
+        return hits.map(h => `📄 ${h.path}: «…${h.snippet}…»`).join('\n');
       }
-      return hits.length ? hits.join('\n') : `По запросу «${args.query}» совпадений не найдено.`;
+      const q = String(args.query || '').toLowerCase();
+      const pathHits = GH.tree
+        .filter(f => (!GH.shieldOn || !ghApi.isSpoilerPath(f.path)) && f.path.toLowerCase().includes(q))
+        .slice(0, 15)
+        .map(f => `📄 [Путь] ${f.path}`);
+      return pathHits.length ? pathHits.join('\n') : `По запросу «${args.query}» совпадений не найдено.`;
     }
 
     if (name === 'read_file') {
       if (GH.shieldOn && ghApi.isSpoilerPath(args.path)) {
         return 'ДОСТУП ЗАБЛОКИРОВАН: включён Щит спойлеров (_secret_ файл).';
       }
-      const f = await ghApi.readFile(args.path, true);
+      const f = await ghApi.readFile(args.path, false);
       return f.text;
     }
 
@@ -252,9 +219,9 @@
       if (FORBIDDEN_RE.test(args.new_text)) {
         return 'ОШИБКА АВТО-ЦЕНЗОРА: Запрещено записывать старые имена (Арма, Мурей, Валтас, Камайн, Нитор)!';
       }
-      const f = await ghApi.readFile(args.path, true);
+      const f = await ghApi.readFile(args.path, false);
       if (!f.text.includes(args.old_text)) {
-        return `Не удалось найти точный фрагмент old_text в файле ${args.path}. Прочитай файл заново через read_file.`;
+        return `Не удалось найти точный фрагмент old_text в файле ${args.path}. Прочитай файл через read_file.`;
       }
       await backupBeforeWrite(args.path);
       const updated = f.text.replace(args.old_text, args.new_text);
@@ -265,7 +232,7 @@
 
     if (name === 'write_file') {
       if (FORBIDDEN_RE.test(args.content)) {
-        return 'ОШИБКА АВТО-ЦЕНЗОРА: В тексте обнаружены запрещённые имена (Арма, Мурей, Валтас, Камайн, Нитор)! Очисти их и повтори.';
+        return 'ОШИБКА АВТО-ЦЕНЗОРА: В тексте обнаружены запрещённые имена (Арма, Мурей, Валтас, Камайн, Нитор)!';
       }
       await backupBeforeWrite(args.path);
       await ghApi.writeFile(args.path, args.content, args.reason || `Запись ${args.path}`);
@@ -280,7 +247,7 @@
       const memPath = `${u}/00_Ядро_и_Память/Память_Архива.md`;
       let prev = '# Память Архива\n\n';
       try {
-        const ex = await ghApi.readFile(memPath, true);
+        const ex = await ghApi.readFile(memPath, false);
         prev = ex.text;
       } catch (e) {}
       await backupBeforeWrite(memPath);
@@ -311,67 +278,68 @@
       if (GH.shieldOn && ghApi.isSpoilerPath(c.path)) continue;
       const folderName = c.path.split('/').slice(-2, -1)[0] || '';
       const tokens = folderName.toLowerCase().split(/[_\s-]+/).filter(w => w.length >= 3);
-      if (tokens.some(t => q.includes(t))) {
-        found.push(c.path);
-      }
+      if (tokens.some(t => q.includes(t))) found.push(c.path);
       if (found.length >= 3) break;
     }
     return found;
   }
 
+  /* ---------- Сверхлёгкий и быстрый сборщик контекста ---------- */
   async function buildSmartContext(opts) {
     const u = GH.activeUniv;
     const attached = [];
     const blocks = [];
+    const isHeavy = opts.mode === 'canon' || /канон|провер|утвержда|таймлайн|связ/i.test(opts.userText || '');
 
-    const tryAttach = async (path, label, maxLen = 9000) => {
-      if (!path || attached.includes(path)) return;
-      if (GH.shieldOn && ghApi.isSpoilerPath(path)) return;
-      try {
-        const f = await ghApi.readFile(path);
-        attached.push(path);
-        blocks.push(`=== ${label} (${path}) ===\n${f.text.slice(0, maxLen)}`);
-      } catch (e) {}
-    };
-
-    const mapItems = GH.tree
-      .filter(f => f.path.startsWith(u + '/') && f.path.endsWith('.md') && (!GH.shieldOn || !ghApi.isSpoilerPath(f.path)))
-      .map(f => f.path.slice(u.length + 1))
-      .slice(0, 90);
-    if (mapItems.length) {
-      blocks.push(`=== КАРТА ФАЙЛОВ ВСЕЛЕННОЙ (${u}) ===\n${mapItems.join('\n')}`);
+    const toFetch = [];
+    if (isHeavy) {
+      toFetch.push({ path: `${u}/00_Ядро_и_Память/Канон_и_Законы.md`, label: 'КАНОН И ЗАКОНЫ', max: 4500 });
+      toFetch.push({ path: `${u}/00_Ядро_и_Память/Память_Архива.md`, label: 'ПАМЯТЬ АРХИВА', max: 3000 });
+    } else {
+      toFetch.push({ path: `${u}/00_Ядро_и_Память/Канон_и_Законы.md`, label: 'КРАТКИЙ КАНОН', max: 1800 });
     }
 
-    await tryAttach(`${u}/00_Ядро_и_Память/Канон_и_Законы.md`, 'КАНОН И ЗАКОНЫ ВСЕЛЕННОЙ', 7000);
-    await tryAttach(`${u}/00_Ядро_и_Память/Память_Архива.md`, 'ПАМЯТЬ АРХИВА', 5000);
     if (opts.mode === 'writer') {
-      await tryAttach(`${u}/00_Ядро_и_Память/Стиль_и_Тон_Автора.md`, 'СТИЛЬ-ПРОФИЛЬ АВТОРА', 3000);
+      toFetch.push({ path: `${u}/00_Ядро_и_Память/Стиль_и_Тон_Автора.md`, label: 'СТИЛЬ АВТОРА', max: 2000 });
     }
-
-    await tryAttach(opts.worldPath, 'АКТИВНЫЙ СЕКТОР / МИР СЦЕНЫ');
-    await tryAttach(opts.bookFolder, 'АКТИВНАЯ КНИГА');
+    if (opts.worldPath) toFetch.push({ path: opts.worldPath, label: 'АКТИВНЫЙ МИР', max: 4500 });
+    if (opts.bookFolder) toFetch.push({ path: opts.bookFolder, label: 'АКТИВНАЯ КНИГА', max: 3500 });
 
     if (opts.charFolder) {
-      await tryAttach(opts.charFolder, 'ПЕРСОНАЖ №1 (ДОСЬЕ И HOME_WORLD)');
-      const speechPath = opts.charFolder.replace('/_index.md', '/Речевой_Портрет_RP.md');
-      if (speechPath !== opts.charFolder) await tryAttach(speechPath, 'РЕЧЕВОЙ ПОРТРЕТ ПЕРСОНАЖА №1', 4000);
+      toFetch.push({ path: opts.charFolder, label: 'ПЕРСОНАЖ №1', max: 4500 });
+      const sp1 = opts.charFolder.replace('/_index.md', '/Речевой_Портрет_RP.md');
+      if (sp1 !== opts.charFolder) toFetch.push({ path: sp1, label: 'РЕЧЬ ПЕРСОНАЖА №1', max: 2500 });
     }
-
     if (opts.charFolder2) {
-      await tryAttach(opts.charFolder2, 'СОБЕСЕДНИК №2 (ДЛЯ ДУЭЛИ RP)');
-      const speechPath2 = opts.charFolder2.replace('/_index.md', '/Речевой_Портрет_RP.md');
-      if (speechPath2 !== opts.charFolder2) await tryAttach(speechPath2, 'РЕЧЕВОЙ ПОРТРЕТ СОБЕСЕДНИКА №2', 4000);
+      toFetch.push({ path: opts.charFolder2, label: 'СОБЕСЕДНИК №2', max: 4000 });
+      const sp2 = opts.charFolder2.replace('/_index.md', '/Речевой_Портрет_RP.md');
+      if (sp2 !== opts.charFolder2) toFetch.push({ path: sp2, label: 'РЕЧЬ СОБЕСЕДНИКА №2', max: 2500 });
     }
 
     const radarHits = detectMentionedPaths(opts.userText);
-    for (const rp of radarHits) {
-      await tryAttach(rp, 'УМНЫЙ РАДАР (УПОМЯНУТО В ЗАПРОСЕ)', 5000);
+    radarHits.forEach(rp => toFetch.push({ path: rp, label: 'УМНЫЙ РАДАР', max: 3500 }));
+    if (Array.isArray(opts.extraFiles)) {
+      opts.extraFiles.forEach(ep => toFetch.push({ path: ep, label: 'ПРИКРЕПЛЁННЫЙ ФАЙЛ', max: 5000 }));
     }
 
-    if (Array.isArray(opts.extraFiles)) {
-      for (const ep of opts.extraFiles) {
-        await tryAttach(ep, 'ПРИКРЕПЛЁННЫЙ ФАЙЛ', 8000);
+    const validItems = toFetch.filter(item => item.path && (!GH.shieldOn || !ghApi.isSpoilerPath(item.path)));
+    const loadedMap = await ghApi.readMany(validItems.map(x => x.path), 8, false);
+
+    for (const item of validItems) {
+      if (attached.includes(item.path)) continue;
+      const f = loadedMap.get(item.path);
+      if (f) {
+        attached.push(item.path);
+        blocks.push(`=== ${item.label} (${item.path}) ===\n${f.text.slice(0, item.max)}`);
       }
+    }
+
+    if (isHeavy) {
+      const mapItems = GH.tree
+        .filter(f => f.path.startsWith(u + '/') && f.path.endsWith('.md') && (!GH.shieldOn || !ghApi.isSpoilerPath(f.path)))
+        .map(f => f.path.slice(u.length + 1))
+        .slice(0, 60);
+      if (mapItems.length) blocks.unshift(`=== КАРТА ВСЕЛЕННОЙ ===\n${mapItems.join('\n')}`);
     }
 
     const qLower = String(opts.userText || '').trim().toLowerCase();
@@ -383,68 +351,14 @@
     else if (qLower.startsWith('@арт')) activeProfile = ROLE_PROFILES.art;
 
     const sysText = [
-      `Ты встроенный ИИ-движок студии Omniverse Studio Pro 2.3. Активная Вселенная: ${u}.`,
+      `Ты движок студии Omniverse Studio 3.0. Активная Вселенная: ${u}. Отвечай ёмко и по делу.`,
       activeProfile,
-      'АБСОЛЮТНЫЙ ЗАПРЕТ (АВТО-ЦЕНЗОР): Никогда не используй старые запрещённые имена: Арма, Мурей, Валтас, Камайн, Нитор.',
-      GH.shieldOn
-        ? 'ЩИТ СПОЙЛЕРОВ ВКЛЮЧЕН: Не упоминай закрытые тайны сюжета.'
-        : 'РЕЖИМ ДЕМИУРГА: Тебе открыты все тайны Вселенной.',
+      'АВТО-ЦЕНЗОР: Запрещены старые имена: Арма, Мурей, Валтас, Камайн, Нитор.',
+      GH.shieldOn ? 'ЩИТ СПОЙЛЕРОВ ВКЛЮЧЕН.' : 'РЕЖИМ ДЕМИУРГА.',
       blocks.join('\n\n')
     ].join('\n\n');
 
     return { sysText, attached, radarHits };
-  }
-
-  async function buildGraphData() {
-    const u = GH.activeUniv;
-    const nodes = new Map();
-    const edges = [];
-
-    const charFiles = GH.tree.filter(f => f.path.startsWith(`${u}/03_Персонажи_и_Варианты/`) && (f.path.endsWith('_index.md') || f.path.split('/').length === 3));
-    for (const cf of charFiles) {
-      const f = await ghApi.readFile(cf.path).catch(() => ({ meta: {} }));
-      const name = f.meta.title || cf.path.replace(`${u}/03_Персонажи_и_Варианты/`, '').replace('/_index.md', '').replace(/\.md$/, '');
-      nodes.set(name, { name, world: f.meta.home_world || 'Мир не указан', path: cf.path });
-    }
-
-    const matrixPath = `${u}/00_Ядро_и_Память/Матрица_Связей.md`;
-    try {
-      const mf = await ghApi.readFile(matrixPath);
-      const lines = mf.text.split('\n');
-      for (const rawLine of lines) {
-        if (GH.shieldOn && rawLine.includes('||')) continue;
-        const m1 = rawLine.match(/^[-*]\s*\**([^—–\-:|]+?)\**\s*[—–\-]+\s*\**([^:|]+?)\**\s*:\s*(.+)$/);
-        const m2 = rawLine.match(/^\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|/);
-        if (m1) {
-          const a = m1[1].trim(), b = m1[2].trim(), rel = m1[3].trim();
-          if (!nodes.has(a)) nodes.set(a, { name: a, world: 'Упомянут в матрице', path: '' });
-          if (!nodes.has(b)) nodes.set(b, { name: b, world: 'Упомянут в матрице', path: '' });
-          edges.push({ from: a, to: b, label: rel });
-        } else if (m2 && !m2[1].includes('---') && !/Персонаж|Герой|Кто/i.test(m2[1])) {
-          const a = m2[1].trim(), b = m2[2].trim(), rel = m2[3].trim();
-          if (!nodes.has(a)) nodes.set(a, { name: a, world: 'Упомянут в матрице', path: '' });
-          if (!nodes.has(b)) nodes.set(b, { name: b, world: 'Упомянут в матрице', path: '' });
-          edges.push({ from: a, to: b, label: rel });
-        }
-      }
-    } catch (e) {}
-
-    const gunsCharged = GH.tree.filter(f => f.path.startsWith(u + '/') && f.path.includes('Ружья_Чехова/01_Заряженные/') && f.path.endsWith('.md'));
-    const gunsFired = GH.tree.filter(f => f.path.startsWith(u + '/') && f.path.includes('Ружья_Чехова/02_Выстрелившие/') && f.path.endsWith('.md'));
-
-    let timelineLines = [];
-    try {
-      const tf = await ghApi.readFile(`${u}/00_Ядро_и_Память/Таймлайн.md`);
-      timelineLines = tf.text.split('\n').filter(l => /^[-*]\s+/.test(l.trim())).map(l => l.trim().replace(/^[-*]\s+/, ''));
-    } catch (e) {}
-
-    return {
-      nodes: Array.from(nodes.values()),
-      edges,
-      timelineLines,
-      gunsCharged: gunsCharged.map(g => g.path.split('/').pop().replace('.md', '').replace(/_/g, ' ')),
-      gunsFired: gunsFired.map(g => g.path.split('/').pop().replace('.md', '').replace(/_/g, ' '))
-    };
   }
 
   function nightWatchCheck(text) {
@@ -468,41 +382,34 @@
   async function getBooksStats() {
     const u = GH.activeUniv;
     const bookIndexes = GH.tree.filter(f => (f.path.startsWith(`${u}/05_Книги_и_Рукописи/`) || f.path.startsWith(`${u}/08_Книги_и_Рукописи/`)) && f.path.endsWith('_index.md'));
-    const stats = [];
+    const allChapters = GH.tree.filter(f => (f.path.startsWith(`${u}/05_Книги_и_Рукописи/`) || f.path.startsWith(`${u}/08_Книги_и_Рукописи/`)) && f.path.endsWith('.md') && !f.path.endsWith('_index.md') && !f.path.includes('Ружья_Чехова'));
+    const loaded = await ghApi.readMany(allChapters.map(c => c.path), 10, false);
 
-    for (const bi of bookIndexes) {
+    return bookIndexes.map(bi => {
       const folder = bi.path.replace('/_index.md', '');
       const title = folder.split('/').pop().replace(/_/g, ' ');
-      const chapters = GH.tree.filter(f => f.path.startsWith(folder + '/') && f.path.endsWith('.md') && !f.path.endsWith('_index.md') && !f.path.includes('Ружья_Чехова'));
+      const chapters = allChapters.filter(f => f.path.startsWith(folder + '/'));
       let words = 0;
       for (const ch of chapters) {
-        const d = await ghApi.readFile(ch.path).catch(() => ({ body: '' }));
-        const m = String(d.body || '').trim().match(/\S+/g);
+        const d = loaded.get(ch.path);
+        const m = String(d?.body || '').trim().match(/\S+/g);
         if (m) words += m.length;
       }
-      stats.push({
-        folder,
-        title,
-        chaptersCount: chapters.length,
-        words,
-        readMins: Math.max(1, Math.round(words / 180))
-      });
-    }
-    return stats;
+      return { folder, title, chaptersCount: chapters.length, words, readMins: Math.max(1, Math.round(words / 180)) };
+    });
   }
 
   async function globalReplaceAll(findStr, replaceStr) {
     if (!findStr) throw new Error('Укажите текст для поиска');
-    if (FORBIDDEN_RE.test(replaceStr)) {
-      throw new Error('Заблокировано Авто-цензором: нельзя заменять на запрещённое имя!');
-    }
+    if (FORBIDDEN_RE.test(replaceStr)) throw new Error('Заблокировано Авто-цензором!');
     const u = GH.activeUniv;
     const files = GH.tree.filter(f => f.path.startsWith(u + '/') && f.path.endsWith('.md'));
+    const loaded = await ghApi.readMany(files.map(f => f.path), 10, false);
     let changedFiles = 0;
     let totalHits = 0;
 
     for (const f of files) {
-      const data = await ghApi.readFile(f.path, true).catch(() => null);
+      const data = loaded.get(f.path);
       if (!data || !data.text.includes(findStr)) continue;
       const parts = data.text.split(findStr);
       totalHits += parts.length - 1;
@@ -514,19 +421,15 @@
 
   async function exportFullUniverseBackup() {
     const u = GH.activeUniv;
-    const files = GH.tree
-      .filter(f => f.path.startsWith(u + '/') && f.path.endsWith('.md'))
-      .sort((a, b) => a.path.localeCompare(b.path));
+    const files = GH.tree.filter(f => f.path.startsWith(u + '/') && f.path.endsWith('.md')).sort((a, b) => a.path.localeCompare(b.path));
     if (!files.length) throw new Error('Нет файлов для бэкапа');
+    const loaded = await ghApi.readMany(files.map(f => f.path), 10, false);
     const chunks = [`# ПОЛНЫЙ СВОДНЫЙ БЭКАП ВСЕЛЕННОЙ: ${u}\nДата: ${new Date().toLocaleString('ru-RU')}\nВсего файлов: ${files.length}\n`];
     for (const f of files) {
-      const d = await ghApi.readFile(f.path).catch(() => ({ text: '' }));
+      const d = loaded.get(f.path) || { text: '' };
       chunks.push(`\n========================================\n## ФАЙЛ: ${f.path}\n========================================\n\n${d.text}`);
     }
-    return {
-      filename: `BACKUP_${u}_${new Date().toISOString().slice(0, 10)}.md`,
-      content: chunks.join('\n')
-    };
+    return { filename: `BACKUP_${u}_${new Date().toISOString().slice(0, 10)}.md`, content: chunks.join('\n') };
   }
 
   async function compileBook(folderPath, bookTitle, fmt = 'fb2', cleanForBeta = true) {
@@ -535,19 +438,17 @@
       .sort((a, b) => a.path.localeCompare(b.path));
 
     if (!chapters.length) throw new Error('В этой книге пока нет файлов глав!');
+    const loaded = await ghApi.readMany(chapters.map(c => c.path), 10, false);
 
-    const parts = [];
-    for (const ch of chapters) {
-      const f = await ghApi.readFile(ch.path);
+    const parts = chapters.map(ch => {
+      const f = loaded.get(ch.path) || { meta: {}, body: '' };
       let body = f.body;
-      if (cleanForBeta) {
-        body = body.replace(/\|\|[\s\S]*?\|\|/g, '').replace(/<!--[\s\S]*?-->/g, '');
-      }
-      parts.push({
+      if (cleanForBeta) body = body.replace(/\|\|[\s\S]*?\|\|/g, '').replace(/<!--[\s\S]*?-->/g, '');
+      return {
         title: f.meta.title || ch.path.split('/').pop().replace('.md', '').replace(/_/g, ' '),
         body: typographText(body)
-      });
-    }
+      };
+    });
 
     if (fmt === 'md') {
       const md = `# ${bookTitle}\n\n` + parts.map(p => `## ${p.title}\n\n${p.body}`).join('\n\n---\n\n');
@@ -571,9 +472,10 @@
   async function runDiagnostics() {
     const u = GH.activeUniv;
     const files = GH.tree.filter(f => f.path.startsWith(u + '/') && f.path.endsWith('.md'));
+    const loaded = await ghApi.readMany(files.map(f => f.path), 10, false);
     const issues = [];
     for (const f of files) {
-      const data = await ghApi.readFile(f.path).catch(() => ({ text: '' }));
+      const data = loaded.get(f.path) || { text: '' };
       const m = data.text.match(FORBIDDEN_RE);
       if (m) issues.push(`🚫 Найдено запрещённое имя «${m[0]}» в файле: ${f.path}`);
     }
@@ -588,7 +490,6 @@
     TOOLS_SPEC,
     executeTool,
     buildSmartContext,
-    buildGraphData,
     nightWatchCheck,
     typographText,
     getBooksStats,

@@ -6,8 +6,8 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Omniverse Studio Pro 2.3</title>
-<link rel="stylesheet" href="css/studio.css?v=35">
+<title>Omniverse Studio 3.0</title>
+<link rel="stylesheet" href="css/studio.css?v=300">
 </head>
 <body>
 <div class="app" id="app">
@@ -16,7 +16,7 @@
       <div class="logo-mark">Ω</div>
       <div>
         <div class="logo-name">Omniverse Studio</div>
-        <div class="logo-sub">Pro 2.3 · Мультивселенная</div>
+        <div class="logo-sub">v3.0 · Local-First Vault</div>
       </div>
     </div>
 
@@ -52,7 +52,7 @@
     <div class="chats-hdr">История сессий</div>
     <div class="chats" id="chatList"></div>
 
-    <div class="side-foot">
+    <div class="side-foot" title="Локальный кэш IndexedDB + фоновая синхронизация с GitHub">
       <span class="dot" id="ghDot"></span>
       <span id="ghStat" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Не подключено</span>
       <button class="iconbtn" id="btnTheme" title="Конструктор тем и интерфейса">🎨</button>
@@ -65,13 +65,13 @@
       <button class="iconbtn mobile-only" id="btnMenu">☰</button>
       <div class="tabs" id="tabs">
         <button class="tab on" data-v="chat">💬 Мульти-чат</button>
-        <button class="tab" data-v="graph">🕸 Граф &amp; Таймлайн</button>
-        <button class="tab" data-v="sketch">📝 Наброски</button>
+        <button class="tab" data-v="sorter">🧩 Распределитель</button>
+        <button class="tab" data-v="graph">🕸 Карта &amp; Граф</button>
+        <button class="tab" data-v="sketch">📝 Черновики</button>
         <button class="tab" data-v="cards">📇 Герои</button>
         <button class="tab" data-v="files">📁 Файлы</button>
-        <button class="tab" data-v="import">🤖 Библиотекарь</button>
         <button class="tab" data-v="books">📚 Книги</button>
-        <button class="tab" data-v="settings">⚙️ Ключи и Роли</button>
+        <button class="tab" data-v="settings">⚙️ Ключи и База</button>
       </div>
       <span class="sp"></span>
       <button class="btn" id="btnQuickIdea" title="Мгновенно записать идею на ходу в Inbox">⚡ Идея</button>
@@ -79,12 +79,12 @@
       <select class="ai-sel" id="modelSelect" title="Активная модель в чате (можно менять на лету)">
         <option value="auto">🧠 Авто-подбор ИИ</option>
       </select>
-      <button class="iconbtn" id="btnSync" title="Обновить базу с GitHub">🔄</button>
+      <button class="iconbtn" id="btnSync" title="Дельта-синхронизация с GitHub">🔄</button>
       <button class="iconbtn" id="btnLock" title="Заблокировать студию паролем">🔒</button>
     </div>
 
     <div class="content">
-      <!-- 1. ЕДИНЫЙ МУЛЬТИ-ЧАТ -->
+      <!-- 1. ЕДИНЫЙ МУЛЬТИ-ЧАТ (СО СТРИМИНГОМ) -->
       <div class="view on" id="v-chat">
         <div class="chat-scroll" id="chatScroll"><div class="chat-inner" id="chatInner"></div></div>
         <div class="slash-menu" id="slashMenu"><div class="slash-list" id="slashList"></div></div>
@@ -96,31 +96,25 @@
         </div></div>
       </div>
 
-      <!-- 2. ГРАФ СВЯЗЕЙ, РУЖЬЯ ЧЕХОВА И МУЛЬТИ-ТАЙМЛАЙН -->
-      <div class="view" id="v-graph"><div class="scroll-area"><div class="container">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
-          <h2 style="flex:1">🕸 Граф Связей, Таймлайн и Ружья Чехова</h2>
-          <button class="btn p" id="btnRefreshGraph">🔄 Обновить</button>
-          <button class="btn" id="btnEditMatrix">✎ Матрица_Связей.md</button>
-          <button class="btn" id="btnEditTimeline">⏳ Таймлайн.md</button>
-        </div>
-        <div class="graph-wrap" id="graphCanvas"></div>
-        <div class="grid" id="graphDetails"></div>
-      </div></div></div>
+      <!-- 2. УМНЫЙ РАСПРЕДЕЛИТЕЛЬ ЧЕРНОВИКОВ С ВОПРОСАМИ АВТОРУ -->
+      <div class="view" id="v-sorter"><div class="scroll-area"><div class="container" id="sorterContainer"></div></div></div>
 
-      <!-- 3. МАСТЕРСКАЯ НАБРОСКОВ -->
+      <!-- 3. НОВЫЙ ИНТЕРАКТИВНЫЙ ГРАФ 3.0 -->
+      <div class="view" id="v-graph"><div class="scroll-area"><div class="container" id="graphContainer"></div></div></div>
+
+      <!-- 4. МАСТЕРСКАЯ ЧЕРНОВИКОВ -->
       <div class="view" id="v-sketch"><div class="scroll-area"><div class="container">
         <div class="hero-card">
-          <h2>📝 Мастерская Набросков</h2>
-          <p>Черновики сцен, поэпизодники и ветки «What-If». Отметьте галочками куски, чтобы сшить их в единую главу.</p>
+          <h2>📝 Мастерская Черновиков</h2>
+          <p>Поэпизодники, сырые сцены и ветки «What-If». Отметьте галочками куски, чтобы сшить их в единую главу.</p>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
             <select id="skType" class="field" style="width:auto;margin:0">
-              <option value="01_Поэпизодники_и_Скелеты">01 · Поэпизодник</option>
-              <option value="02_Сырые_Сцены_и_Диалоги">02 · Сырая сцена</option>
-              <option value="03_Альтернативные_Ветки_WhatIf">03 · What-If</option>
-              <option value="04_Кладбище_Вырезанного">04 · Вырезанное</option>
+              <option value="01_Поэпизодники">01 · Поэпизодник</option>
+              <option value="02_Сырые_Сцены">02 · Сырая сцена</option>
+              <option value="03_Ветки_WhatIf">03 · What-If</option>
+              <option value="04_Архив_Вырезанного">04 · Вырезанное</option>
             </select>
-            <input id="skTitle" class="field" style="flex:1;min-width:180px;margin:0" placeholder="Название наброска…">
+            <input id="skTitle" class="field" style="flex:1;min-width:180px;margin:0" placeholder="Название черновика…">
             <button class="btn p" id="btnNewSketch">+ Создать</button>
             <button class="btn" id="btnStitchSketches">🧩 Сшить выбранные в главу</button>
           </div>
@@ -128,7 +122,7 @@
         <div class="grid" id="sketchGrid"></div>
       </div></div></div>
 
-      <!-- 4. ПЕРСОНАЖИ -->
+      <!-- 5. ПЕРСОНАЖИ -->
       <div class="view" id="v-cards"><div class="scroll-area"><div class="container">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
           <h2 style="flex:1">📇 Персонажи, Варианты и Состояние</h2>
@@ -137,20 +131,17 @@
         <div class="grid" id="cardsGrid"></div>
       </div></div></div>
 
-      <!-- 5. ФАЙЛЫ И РЕДАКТОР (SPLIT-SCREEN + ЧИТАЛКА + НОЧНОЙ СТОРОЖ) -->
+      <!-- 6. ФАЙЛЫ И РЕДАКТОР (SPLIT-SCREEN + ЧИТАЛКА + НОЧНОЙ СТОРОЖ) -->
       <div class="view" id="v-files"><div class="split">
         <div class="f-side">
           <div style="padding:8px;display:flex;gap:4px">
-            <input id="fSearch" class="field" style="margin:0" placeholder="Поиск (Ctrl+K)…">
+            <input id="fSearch" class="field" style="margin:0" placeholder="Мгновенный поиск (Ctrl+K)…">
             <button class="btn p" id="btnAddFile" title="Создать файл">+</button>
           </div>
           <div class="f-tree" id="fTree"></div>
         </div>
         <div class="f-main" id="fMain"><div class="empty-msg">Выберите файл слева для чтения, правки (Ctrl+S), типографики или режима книги</div></div>
       </div></div>
-
-      <!-- 6. ВЫДЕЛЕННЫЙ БИБЛИОТЕКАРЬ И СВЕРЩИК (ЭКОНОМНЫЙ КОНВЕЙЕР) -->
-      <div class="view" id="v-import"><div class="scroll-area"><div class="container"></div></div></div>
 
       <!-- 7. КНИГИ, СЧЁТЧИК СЛОВ, БЭКАП И ГЛОБАЛЬНАЯ ЗАМЕНА -->
       <div class="view" id="v-books"><div class="scroll-area"><div class="container">
@@ -187,19 +178,22 @@
         <pre id="diagOut" style="display:none;background:var(--bg3);border:1px solid var(--line);padding:16px;border-radius:12px;font:12px var(--mono);white-space:pre-wrap"></pre>
       </div></div></div>
 
-      <!-- 8. КЛЮЧИ И ЗАКРЕПЛЕНИЕ ИИ ЗА РОЛЯМИ -->
+      <!-- 8. КЛЮЧИ, СТРУКТУРА КОРНЕЙ И ЗАКРЕПЛЕНИЕ ИИ ЗА РОЛЯМИ -->
       <div class="view" id="v-settings"><div class="scroll-area"><div class="container">
-        <h2 style="margin-bottom:14px">⚙️ Хранилище, Ключи и Закрепление ИИ за Ролями</h2>
+        <h2 style="margin-bottom:14px">⚙️ Хранилище, Структура Корней и Закрепление ИИ</h2>
         <div class="grid">
           <div class="card">
-            <h3>1. Хранилище GitHub</h3>
+            <h3>1. Хранилище GitHub + Local DB</h3>
             <label class="lbl">Владелец/Репозиторий</label>
             <input id="cfgRepo" class="field" value="fdstory/creative-vault">
             <label class="lbl">GitHub Token (ghp_...)</label>
             <input id="cfgGhToken" type="password" class="field" placeholder="ghp_...">
             <label class="lbl">Ветка</label>
             <input id="cfgBranch" class="field" value="main">
-            <button class="btn" id="btnScaffold" style="margin-top:12px;width:100%">🏗 Развернуть базовые файлы</button>
+            <div style="display:flex;flex-direction:column;gap:6px;margin-top:12px">
+              <button class="btn p" id="btnScaffold">🏗 Развернуть полную структуру корней папок</button>
+              <button class="btn" id="btnReindexDb">⚡ Переиндексировать локальный кэш (IndexedDB)</button>
+            </div>
           </div>
 
           <div class="card">
@@ -214,7 +208,7 @@
           <div class="card">
             <h3>3. 🎯 Закрепление ИИ за ролями</h3>
             <p style="font-size:11.5px;color:var(--txt2);margin-bottom:6px">Назначьте свою нейросеть для каждой задачи или оставьте Авто-подбор:</p>
-            <label class="lbl">🤖 Библиотекарь / Сверщик Inbox:</label>
+            <label class="lbl">🧩 Распределитель / Библиотекарь:</label>
             <select id="roleLibModel" class="field role-sel" data-role="librarian"></select>
             <label class="lbl">🕵️ Архивариус (Логика и Канон):</label>
             <select id="roleCanonModel" class="field role-sel" data-role="canon"></select>
@@ -281,7 +275,7 @@
 <div id="ideaModal" style="display:none;position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.75);align-items:center;justify-content:center;padding:16px">
   <div class="card" style="width:100%;max-width:460px;background:var(--bg2);border:1px solid var(--accent)">
     <h3 style="margin-bottom:6px">⚡ Быстрая заметка на ходу</h3>
-    <p style="font-size:12px;color:var(--txt2);margin-bottom:8px">Мгновенно улетит в 00_Inbox_Входящие, не сбивая текущую работу.</p>
+    <p style="font-size:12px;color:var(--txt2);margin-bottom:8px">Мгновенно улетит в 00_Inbox_Входящие (и в локальный кэш).</p>
     <textarea id="quickIdeaText" class="field" style="min-height:120px" placeholder="Запишите мысль, реплику, имя персонажа или идею поворота…"></textarea>
     <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">
       <button class="btn" id="btnCancelIdea">Закрыть</button>
@@ -346,10 +340,12 @@
 </div>
 
 <div class="toast" id="toast"></div>
-<script src="js/vault-lock.js?v=35"></script>
-<script src="js/github-fs.js?v=35"></script>
-<script src="js/ai-router.js?v=35"></script>
-<script src="js/studio-tools.js?v=35"></script>
-<script src="js/app.js?v=35"></script>
+<script src="js/vault-lock.js?v=300"></script>
+<script src="js/local-db.js?v=300"></script>
+<script src="js/ai-router.js?v=300"></script>
+<script src="js/studio-tools.js?v=300"></script>
+<script src="js/draft-sorter.js?v=300"></script>
+<script src="js/graph-board.js?v=300"></script>
+<script src="js/app.js?v=300"></script>
 </body>
 </html>

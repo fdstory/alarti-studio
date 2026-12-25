@@ -63,6 +63,7 @@ button { cursor: pointer; }
 .side-foot { padding: 10px 12px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--txt2); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex: none; }
 .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.dot.sync { background: var(--info); animation: spin .9s linear infinite; }
 .dot.err { background: var(--bad); }
 
 /* Центр и верхняя панель */
@@ -169,13 +170,27 @@ button { cursor: pointer; }
 .reader-page { flex: 1; overflow-y: auto; padding: 40px 24px 80px; }
 .reader-text { max-width: 680px; margin: 0 auto; font: 17px/1.85 Georgia, 'Times New Roman', serif; white-space: pre-wrap; color: var(--txt); }
 
-.graph-wrap { width: 100%; height: 420px; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); position: relative; overflow: hidden; margin-bottom: 16px; }
-.graph-wrap svg { width: 100%; height: 100%; }
-.g-node { cursor: pointer; transition: .15s; }
-.g-node:hover circle { stroke: #fff; stroke-width: 3px; }
+/* Тактическая карта связей (Граф 3.0) */
+.graph-layout { display: grid; grid-template-columns: 1fr 310px; gap: 12px; height: 520px; margin-bottom: 16px; }
+.graph-wrap { width: 100%; height: 100%; background: radial-gradient(circle at 50% 50%, var(--bg3) 0%, var(--bg) 100%); border: 1px solid var(--line); border-radius: var(--radius); position: relative; overflow: hidden; user-select: none; }
+.graph-wrap svg { width: 100%; height: 100%; cursor: grab; }
+.graph-wrap svg:active { cursor: grabbing; }
+.graph-hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: none; z-index: 5; }
+.graph-hud > * { pointer-events: auto; }
+.graph-legend { position: absolute; bottom: 10px; left: 10px; display: flex; gap: 10px; flex-wrap: wrap; background: rgba(13,13,15,.82); backdrop-filter: blur(6px); padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 11px; color: var(--txt2); }
+.graph-side { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+.g-node { cursor: pointer; }
+.g-node:hover rect.node-box { stroke: #fff; stroke-width: 2px; }
+
+/* Умный распределитель черновиков (Карточки с вопросами) */
+.sorter-card { background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+.sorter-q { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 9px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.sorter-opts { display: flex; gap: 6px; flex-wrap: wrap; }
+.sorter-opt-btn { padding: 5px 10px; border-radius: 7px; background: var(--bg3); border: 1px solid var(--line2); font-size: 12px; color: var(--txt); }
+.sorter-opt-btn.picked { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 
 .scroll-area { flex: 1; overflow-y: auto; padding: 24px; }
-.container { max-width: 1040px; margin: 0 auto; }
+.container { max-width: 1100px; margin: 0 auto; }
 .hero-card { background: linear-gradient(135deg, var(--accent-soft), transparent); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 18px; }
 .hero-card h2 { font-size: 18px; margin-bottom: 4px; }
 .hero-card p { font-size: 13px; color: var(--txt2); }
@@ -212,5 +227,6 @@ button { cursor: pointer; }
   .side.open { transform: none; }
   .inspector { position: fixed; right: 0; top: 0; bottom: 0; width: 300px; z-index: 50; transform: translateX(100%); transition: .2s; }
   .app.insp-open .inspector { transform: none; }
-  .ed-split.dual { grid-template-columns: 1fr; }
+  .ed-split.dual, .graph-layout { grid-template-columns: 1fr; height: auto; }
+  .graph-wrap { height: 380px; }
 }
