@@ -1,4 +1,4 @@
-/** LOCAL-DB · v3.0: Продвинутый движок IndexedDB + GitHub Delta-Sync + Офлайн-очередь + Поисковый индекс **/
+/** LOCAL-DB · v3.1: Продвинутый движок IndexedDB + GitHub Delta-Sync + Игнор .gitkeep + Офлайн-очередь **/
 (function () {
   'use strict';
 
@@ -90,6 +90,18 @@
     GH.cache.clear();
   }
 
+  /* ---------- Фильтр игнорируемых служебных файлов (.gitkeep и т.п.) ---------- */
+  function isIgnoredPath(path) {
+    const p = String(path || '').toLowerCase();
+    const name = p.split('/').pop();
+    return name === '.gitkeep' || name === '.ds_store' || name === 'thumbs.db' || p.startsWith('.git/');
+  }
+
+  function isSpoilerPath(path) {
+    const p = String(path || '').toLowerCase();
+    return p.includes('_secret_') || p.includes('тайны_и_спойлеры') || p.includes('спойлер');
+  }
+
   /* ---------- Загрузка конфигурации и мгновенный старт из IndexedDB ---------- */
   function loadCfg() {
     GH.cfg.repo = localStorage.getItem('omni.gh_repo') || 'fdstory/creative-vault';
@@ -124,21 +136,18 @@
       const queued = await idbGetAll('queue');
       GH.pendingWrites = queued;
       if (savedMeta && Array.isArray(savedMeta.tree)) {
-        GH.tree = savedMeta.tree;
+        GH.tree = savedMeta.tree.filter(item => !isIgnoredPath(item.path));
         rebuildUniverses();
       }
       allFiles.forEach(item => {
-        GH.cache.set(item.path, { ...parseFrontmatter(item.text), sha: item.sha, path: item.path });
+        if (!isIgnoredPath(item.path)) {
+          GH.cache.set(item.path, { ...parseFrontmatter(item.text), sha: item.sha, path: item.path });
+        }
       });
       return GH.tree.length > 0;
     } catch (e) {
       return false;
     }
-  }
-
-  function isSpoilerPath(path) {
-    const p = String(path || '').toLowerCase();
-    return p.includes('_secret_') || p.includes('тайны_и_спойлеры') || p.includes('спойлер');
   }
 
   function parseFrontmatter(raw) {
@@ -194,7 +203,7 @@
       throw new Error(data.message || `GitHub HTTP ${res.status}`);
     }
 
-    const remoteBlobs = (data.tree || []).filter(item => item.type === 'blob');
+    const remoteBlobs = (data.tree || []).filter(item => item.type === 'blob' && !isIgnoredPath(item.path));
     const changedPaths = [];
 
     for (const b of remoteBlobs) {
@@ -244,7 +253,7 @@
   /* ---------- Параллельная быстрая загрузка пачки файлов ---------- */
   async function readMany(paths, concurrency = 8, forceFresh = false) {
     const results = new Map();
-    const queue = [...new Set(paths)].filter(Boolean);
+    const queue = [...new Set(paths)].filter(p => p && !isIgnoredPath(p));
     const workers = Array.from({ length: Math.min(concurrency, queue.length) }, async () => {
       while (queue.length) {
         const p = queue.shift();
@@ -264,6 +273,7 @@
     if (!q) return [];
     const hits = [];
     for (const [path, file] of GH.cache.entries()) {
+      if (isIgnoredPath(path)) continue;
       if (hideSpoilers && isSpoilerPath(path)) continue;
       if (universePrefix && !path.startsWith(universePrefix) && !path.startsWith('00_Издательство_и_Межмирье/')) continue;
       const inPath = path.toLowerCase().includes(q);
@@ -313,7 +323,7 @@
     const parsed = { ...parseFrontmatter(content), sha: tempSha, path };
     GH.cache.set(path, parsed);
     await idbPut('files', { path, text: content, sha: tempSha, updatedAt: Date.now() });
-    if (!GH.tree.some(f => f.path === path)) {
+    if (!isIgnoredPath(path) && !GH.tree.some(f => f.path === path)) {
       GH.tree.push({ path, type: 'blob' });
     }
 
@@ -360,7 +370,7 @@
     const templates = [
       {
         path: `00_Издательство_и_Межмирье/00_Inbox_Входящие/README.md`,
-        text: `# Папка Входящих (Inbox)\n\nСюда загружаются сырые чаты, заметки с телефона и неразобранные фрагменты для Умного распределителя.\n`
+        text: `# Папка Входящих (Inbox)\n\nСюда загружаются сырые чаты, заметки с телефона и неразобранные фрагменты для Пакетного Систематизатора.\n`
       },
       {
         path: `00_Издательство_и_Межмирье/01_Темы_и_Настройки_Студии/README.md`,
@@ -461,6 +471,7 @@
     saveCfg,
     hydrateFromLocalDB,
     clearLocalCache,
+    isIgnoredPath,
     isSpoilerPath,
     parseFrontmatter,
     syncTree,
