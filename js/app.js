@@ -76,7 +76,6 @@
     return m ? m.length : 0;
   }
 
-  /* ---------- Слэш-меню / и @-вызовы ---------- */
   function handleSlashMenu(val) {
     const menu = $('slashMenu');
     const list = $('slashList');
@@ -144,7 +143,6 @@
     });
   }
 
-  /* ---------- Менеджер ключей, моделей и закрепления ролей ---------- */
   function renderKeysUI() {
     const box = $('keysList');
     if (!box) return;
@@ -213,7 +211,6 @@
     if (v === 'import') renderImportConveyor();
   }
 
-  /* ---------- ВЫДЕЛЕННЫЙ ИИ-БИБЛИОТЕКАРЬ И СВЕРЩИК (ЭКОНОМНЫЙ КОНВЕЙЕР) ---------- */
   function renderImportConveyor() {
     const view = $('v-import');
     if (!view) return;
@@ -369,7 +366,8 @@
         }
 
         const sysPrompt = [
-          `Ты ИИ-Библиотекарь Вселенной «${u}». Работай максимально сжато и экономь токены.`,
+          window.ROLE_PROFILES?.librarian || `Ты ИИ-Библиотекарь Вселенной «${u}».`,
+          `Активная Вселенная: ${u}. Работай максимально сжато и экономь токены.`,
           cleanEmochi ? 'ФИЛЬТР EMOCHI: Отбрось светскую болтовню, приветствия и повторные реплики — оставь только факты лора, анкеты и чистые сцены.' : '',
           'Правила маршрутизации через write_file / remember_fact:',
           `- Досье героев -> ${u}/03_Персонажи_и_Варианты/Имя_Героя/_index.md (укажи home_world)`,
@@ -396,7 +394,6 @@
         processedCount++;
         log.textContent += `✅ Готово (${res.usedModel}): ${res.text.slice(0, 180).replace(/\n/g, ' ')}\n`;
 
-        // Умная пауза 3.5 сек между файлами, чтобы не упираться в Rate Limit
         if (i < selectedPaths.length - 1 && !ST.inboxAbort.signal.aborted) {
           await new Promise(r => setTimeout(r, 3500));
         }
@@ -528,7 +525,6 @@
     return `🛠 ${name}`;
   }
 
-  /* ---------- Авто-сжатие длинного диалога (экономия токенов при > 12 сообщений) ---------- */
   async function compressHistoryIfNeeded(chat) {
     if (chat.msgs.length <= 12) return;
     const oldSlice = chat.msgs.slice(0, chat.msgs.length - 6);
@@ -695,8 +691,9 @@
   }
 
   function formatRichText(txt) {
+    const codeRe = new RegExp('```([\\s\(\S\)]*?)```', 'g');
     return esc(txt)
-      .replace(/```([\s\(\S\)]*?)```/g, '<pre>$1</pre>')
+      .replace(codeRe, '<pre>$1</pre>')
       .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
       .replace(/^###\s+(.*)$/gm, '<h3>$1</h3>')
       .replace(/^##\s+(.*)$/gm, '<h2>$1</h2>')
@@ -827,7 +824,6 @@
     }
   }
 
-  /* ---------- Граф связей, Мульти-таймлайн и Ружья Чехова ---------- */
   async function renderGraphView() {
     const canvas = $('graphCanvas');
     const details = $('graphDetails');
@@ -907,7 +903,6 @@
     `;
   }
 
-  /* ---------- Мастерская Набросков + Склейка в главу ---------- */
   async function renderSketches() {
     const grid = $('sketchGrid');
     const u = GH.activeUniv;
@@ -1016,7 +1011,6 @@
     });
   }
 
-  /* ---------- Редактор файлов + Ночной сторож при Ctrl+S ---------- */
   async function openFileInEditor(path) {
     const main = $('fMain');
     main.innerHTML = '<div class="empty-msg">Загрузка файла с GitHub…</div>';
