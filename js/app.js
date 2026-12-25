@@ -1,4 +1,4 @@
-/** APP.JS · Pro 2.2 (Safe-Bind Edition: защита от сбоев при кэше HTML) **/
+/** APP.JS · Pro 2.3 (Safe-Bind + Единый Мульти-чат + Библиотекарь + Конструктор Тем) **/
 (function () {
   'use strict';
 
@@ -21,8 +21,7 @@
     sprintTimer: null,
     sprintLeft: 0,
     dualMode: false,
-    initialized: false,
-    theme: localStorage.getItem('omni.theme') || 'dark'
+    initialized: false
   };
 
   const SLASH_COMMANDS = [
@@ -67,18 +66,138 @@
     t._tm = setTimeout(() => t.classList.remove('on'), 3600);
   }
 
-  function applyTheme(th) {
-    ST.theme = th;
-    localStorage.setItem('omni.theme', th);
-    if (th === 'dark') document.documentElement.removeAttribute('data-theme');
-    else document.documentElement.setAttribute('data-theme', th);
-  }
-
   function countWords(str) {
     const m = String(str || '').trim().match(/\S+/g);
     return m ? m.length : 0;
   }
 
+  /* ---------- КОНСТРУКТОР ГИБКИХ ТЕМ И ПРЕСЕТОВ НА ДИСКЕ ---------- */
+  const BUILTIN_THEMES = {
+    obsidian: { name: '🌌 Obsidian Purple', bg: '#0d0d0f', bg2: '#141418', bg3: '#1c1c22', txt: '#ececef', accent: '#7c5cfc', line: '#2a2a33', font: "'Inter', -apple-system, 'Segoe UI', sans-serif", size: 14, width: 840, rad: 12 },
+    sepia: { name: '📜 Книжный пергамент', bg: '#f4ecd8', bg2: '#fbf5e6', bg3: '#efe4c8', txt: '#3b2f1e', accent: '#b45309', line: '#d6c59f', font: "Georgia, 'Times New Roman', serif", size: 15, width: 780, rad: 10 },
+    light: { name: '☀️ Дневная бумага', bg: '#f4f4f6', bg2: '#ffffff', bg3: '#eceef2', txt: '#18181b', accent: '#6d28d9', line: '#dcdfe6', font: "'Inter', -apple-system, 'Segoe UI', sans-serif", size: 14, width: 840, rad: 10 },
+    emerald: { name: '🌲 Изумрудный архив', bg: '#09110e', bg2: '#0f1c17', bg3: '#162821', txt: '#e6f2ed', accent: '#10b981', line: '#223c32', font: "'Inter', -apple-system, 'Segoe UI', sans-serif", size: 14, width: 860, rad: 12 },
+    noir: { name: '🩸 Ночной нуар', bg: '#0e0a0c', bg2: '#171014', bg3: '#22171d', txt: '#f3e8ee', accent: '#e11d48', line: '#36232d', font: "'Inter', -apple-system, 'Segoe UI', sans-serif", size: 14, width: 840, rad: 8 }
+  };
+
+  function applyCustomThemeObj(t) {
+    if (!t || typeof t !== 'object') return;
+    const r = document.documentElement.style;
+    if (t.bg) r.setProperty('--bg', t.bg);
+    if (t.bg2) r.setProperty('--bg2', t.bg2);
+    if (t.bg3) {
+      r.setProperty('--bg3', t.bg3);
+      r.setProperty('--bg4', t.bg3);
+    }
+    if (t.txt) r.setProperty('--txt', t.txt);
+    if (t.accent) {
+      r.setProperty('--accent', t.accent);
+      r.setProperty('--accent2', t.accent);
+    }
+    if (t.line) {
+      r.setProperty('--line', t.line);
+      r.setProperty('--line2', t.line);
+    }
+    if (t.font) r.setProperty('--sans', t.font);
+    if (t.size) r.setProperty('--font-size', `${t.size}px`);
+    if (t.width) r.setProperty('--chat-max-w', `${t.width}px`);
+    if (t.rad !== undefined) r.setProperty('--radius', `${t.rad}px`);
+    localStorage.setItem('omni.custom_theme_v1', JSON.stringify(t));
+  }
+
+  function initThemeStudio() {
+    let cur = BUILTIN_THEMES.obsidian;
+    try {
+      const saved = JSON.parse(localStorage.getItem('omni.custom_theme_v1') || 'null');
+      if (saved && saved.bg) cur = { ...cur, ...saved };
+    } catch (e) {}
+    applyCustomThemeObj(cur);
+
+    const syncInputsFromObj = t => {
+      if ($('thBg')) $('thBg').value = t.bg || '#0d0d0f';
+      if ($('thBg2')) $('thBg2').value = t.bg2 || '#141418';
+      if ($('thBg3')) $('thBg3').value = t.bg3 || '#1c1c22';
+      if ($('thTxt')) $('thTxt').value = t.txt || '#ececef';
+      if ($('thAccent')) $('thAccent').value = t.accent || '#7c5cfc';
+      if ($('thLine')) $('thLine').value = t.line || '#2a2a33';
+      if ($('thFont')) $('thFont').value = t.font || BUILTIN_THEMES.obsidian.font;
+      if ($('thSize')) $('thSize').value = t.size || 14;
+      if ($('thSizeVal')) $('thSizeVal').textContent = `${t.size || 14}px`;
+      if ($('thWidth')) $('thWidth').value = t.width || 840;
+      if ($('thWidthVal')) $('thWidthVal').textContent = `${t.width || 840}px`;
+      if ($('thRad')) $('thRad').value = t.rad ?? 12;
+      if ($('thRadVal')) $('thRadVal').textContent = `${t.rad ?? 12}px`;
+      if ($('thPresetName')) $('thPresetName').value = t.name || 'Моя_тема';
+    };
+
+    const readObjFromInputs = () => ({
+      name: ($('thPresetName')?.value || '').trim() || 'Моя_тема',
+      bg: $('thBg')?.value,
+      bg2: $('thBg2')?.value,
+      bg3: $('thBg3')?.value,
+      txt: $('thTxt')?.value,
+      accent: $('thAccent')?.value,
+      line: $('thLine')?.value,
+      font: $('thFont')?.value,
+      size: Number($('thSize')?.value || 14),
+      width: Number($('thWidth')?.value || 840),
+      rad: Number($('thRad')?.value || 12)
+    });
+
+    const presetsRow = $('themePresetsRow');
+    if (presetsRow) {
+      presetsRow.innerHTML = Object.keys(BUILTIN_THEMES).map(k =>
+        `<button class="theme-swatch" data-thp="${k}">${BUILTIN_THEMES[k].name}</button>`
+      ).join('');
+      presetsRow.querySelectorAll('[data-thp]').forEach(btn => {
+        btn.onclick = () => {
+          cur = { ...BUILTIN_THEMES[btn.dataset.thp] };
+          syncInputsFromObj(cur);
+          applyCustomThemeObj(cur);
+        };
+      });
+    }
+
+    ['thBg', 'thBg2', 'thBg3', 'thTxt', 'thAccent', 'thLine', 'thFont', 'thSize', 'thWidth', 'thRad'].forEach(id => {
+      on(id, 'input', () => {
+        cur = readObjFromInputs();
+        syncInputsFromObj(cur);
+        applyCustomThemeObj(cur);
+      });
+    });
+
+    on('btnTheme', 'click', () => {
+      syncInputsFromObj(cur);
+      if ($('themeModal')) $('themeModal').style.display = 'flex';
+    });
+    on('btnCloseTheme', 'click', () => { if ($('themeModal')) $('themeModal').style.display = 'none'; });
+
+    on('btnDownloadTheme', 'click', () => {
+      const obj = readObjFromInputs();
+      const slug = obj.name.replace(/[^\wа-яА-ЯёЁ_-]/g, '_');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }));
+      a.download = `theme_${slug}.json`;
+      a.click();
+      toast(`🎨 Пресет «${obj.name}» сохранён на диск!`);
+    });
+
+    on('btnUploadTheme', 'click', () => $('fileThemePick')?.click());
+    on('fileThemePick', 'change', async e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        const parsed = JSON.parse(await f.text());
+        if (!parsed.bg || !parsed.txt) throw new Error('Неверный формат файла темы');
+        cur = { ...BUILTIN_THEMES.obsidian, ...parsed };
+        syncInputsFromObj(cur);
+        applyCustomThemeObj(cur);
+        toast(`🎨 Тема «${cur.name || f.name}» загружена и применена!`);
+      } catch (err) { toast(`❌ Ошибка чтения темы: ${err.message}`); }
+    });
+  }
+
+  /* ---------- Слэш-меню / и @-вызовы ---------- */
   function handleSlashMenu(val) {
     const menu = $('slashMenu');
     const list = $('slashList');
@@ -152,6 +271,7 @@
     });
   }
 
+  /* ---------- Менеджер ключей, моделей и закрепления ролей ---------- */
   function renderKeysUI() {
     const box = $('keysList');
     if (!box) return;
@@ -220,6 +340,7 @@
     if (v === 'import') renderImportConveyor();
   }
 
+  /* ---------- ВЫДЕЛЕННЫЙ ИИ-БИБЛИОТЕКАРЬ И СВЕРЩИК (ЭКОНОМНЫЙ КОНВЕЙЕР) ---------- */
   function renderImportConveyor() {
     const view = $('v-import');
     if (!view) return;
@@ -559,13 +680,13 @@
     if (!chat || !chat.msgs.length) {
       const inboxCount = GH.tree.filter(f => f.path.includes('00_Inbox_Входящие/') && f.path.endsWith('.md') && !f.path.endsWith('README.md')).length;
       box.innerHTML = `<div class="hero-card" style="margin-top:24px">
-        <h2>✨ Единый Мульти-чат Omniverse Studio Pro 2.2</h2>
+        <h2>✨ Единый Мульти-чат Omniverse Studio Pro 2.3</h2>
         <p style="margin-bottom:10px">Меняйте модель вверху прямо посреди разговора или вызывайте специалистов через <b>@</b> / <b>/</b>. В Inbox сейчас файлов: <b>${inboxCount}</b>.</p>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;font-size:12px;color:var(--txt2)">
           <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>@консилиум</b> — спор 3-х моделей (Логик + Драматург + Скептик)</div>
           <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>@дьявол</b> — Адвокат Дьявола (5 способов сломать сюжетный ход)</div>
           <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>@писатель / @библиотекарь</b> — вызов закреплённой нейросети</div>
-          <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>«Утверждаем»</b> — запись в канон с Паспортом коммита и кнопкой отката</div>
+          <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>🎨 Палитра (внизу слева)</b> — конструктор тем и пресетов на диск</div>
         </div>
       </div>`;
       return;
@@ -910,7 +1031,7 @@
       <div class="card">
         <h3>⏳ Мульти-таймлайн (${data.timelineLines.length})</h3>
         <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;font-size:12px">
-          ${data.timelineLines.length ? data.timelineLines.map(t => `<div style="padding:5px 8px;border-left:2px solid var(--info);background:var(--bg2);border-radius:4px">${esc(t)}</div>`).join('') : '<span style="color:var(--txt3)">Заполните файл Таймлайн.md для отображения хронологии.</span>'}
+          ${data.timelineLines.length ? data.timelineLines.map(t => `<div style="padding:5px 8px;border-left:2px solid var(--info);background:var(--bg2);border-radius:4px">${esc(t)}</div>`).join('') : '<span style="font-size:12px;color:var(--txt3)">Заполните файл Таймлайн.md для отображения хронологии.</span>'}
         </div>
       </div>
       <div class="card">
@@ -1195,7 +1316,7 @@
     if (ST.initialized) return;
     ST.initialized = true;
 
-    applyTheme(ST.theme);
+    initThemeStudio();
     ghApi.loadCfg();
     loadChats();
 
@@ -1325,10 +1446,6 @@
       renderInspector();
     });
 
-    on('btnTheme', 'click', () => {
-      const order = ['dark', 'light', 'sepia'];
-      applyTheme(order[(order.indexOf(ST.theme) + 1) % order.length]);
-    });
     on('btnInspector', 'click', () => $('app')?.classList.toggle('insp-open'));
     on('btnCloseInsp', 'click', () => $('app')?.classList.remove('insp-open'));
     on('btnMenu', 'click', () => $('side')?.classList.toggle('open'));
