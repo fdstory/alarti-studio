@@ -1,4 +1,4 @@
-/** APP.JS · Полный контроллер Omniverse Studio Pro (Все 25 функций: Граф, Split-Screen, Спринт, Diff, Undo, /команды) **/
+/** APP.JS · Pro 2.2: Единый Мульти-чат, Конвейер Библиотекаря, Авто-сжатие диалога, Граф, Split-Screen **/
 (function () {
   'use strict';
 
@@ -15,6 +15,8 @@
     snapshots: JSON.parse(localStorage.getItem('omni.snapshots') || '{}'),
     busy: false,
     abortCtrl: null,
+    inboxRunning: false,
+    inboxAbort: null,
     sprintTimer: null,
     sprintLeft: 0,
     dualMode: false,
@@ -29,8 +31,12 @@
     { cmd: '/проверить', desc: 'Аудит канона, хронологии и авто-цензора', fill: 'Проверь канон, хронологию, связи и отсутствие запрещённых имён.' },
     { cmd: '/ружьё', desc: 'Зарядить новое Ружьё Чехова в активной книге', fill: 'Заряди ружьё Чехова: создай карточку загадки в папке активной книги.' },
     { cmd: '/отыграй', desc: 'Запустить ролевую сцену (1 или 2 героя)', fill: 'Отыграй сцену от лица выбранных персонажей, строго соблюдая их речевые портреты и миры.' },
-    { cmd: '/разбери', desc: 'Разобрать файлы из 00_Inbox_Входящие по базе', fill: 'Разбери входящие файлы из папки 00_Inbox_Входящие, разложи по базе и убери отработанное в вырезанное.' },
-    { cmd: '/итоги', desc: 'Собрать сухой дайджест решений за текущую сессию', fill: 'Собери сухой дайджест всех сюжетных решений, которые мы придумали в этом диалоге, чтобы я мог их утвердить.' }
+    { cmd: '@консилиум', desc: 'Спор 3-х моделей (Логик + Драматург + Скептик)', fill: '@консилиум ' },
+    { cmd: '@дьявол', desc: 'Адвокат Дьявола: 5 способов сломать сюжетный ход', fill: '@дьявол ' },
+    { cmd: '@арт', desc: 'Промпт для иллюстрации по внешности героя и мира', fill: '@арт ' },
+    { cmd: '@библиотекарь', desc: 'Вызвать закреплённого ИИ-Библиотекаря в чат', fill: '@библиотекарь ' },
+    { cmd: '@писатель', desc: 'Вызвать закреплённого ИИ-Писателя для сцены', fill: '@писатель ' },
+    { cmd: '@критик', desc: 'Рентген текста: баланс, голоса героев и штампы', fill: '@критик ' }
   ];
 
   function saveChats() {
@@ -55,7 +61,7 @@
     t.textContent = msg;
     t.classList.add('on');
     clearTimeout(t._tm);
-    t._tm = setTimeout(() => t.classList.remove('on'), 3500);
+    t._tm = setTimeout(() => t.classList.remove('on'), 3600);
   }
 
   function applyTheme(th) {
@@ -70,12 +76,12 @@
     return m ? m.length : 0;
   }
 
-  /* ---------- Слэш-меню / и бейджи контекста ---------- */
+  /* ---------- Слэш-меню / и @-вызовы ---------- */
   function handleSlashMenu(val) {
     const menu = $('slashMenu');
     const list = $('slashList');
     if (!menu || !list) return;
-    if (!val.startsWith('/')) {
+    if (!val.startsWith('/') && !val.startsWith('@')) {
       menu.classList.remove('on');
       return;
     }
@@ -120,8 +126,8 @@
     const quickCmds = [
       { label: '✅ Утверждаем', text: 'Утверждаем! Запиши все принятые решения и изменения в нужные файлы канона и Память Архива.' },
       { label: '🎬 Бриф главы', text: 'Собери компактный бриф перед следующей главой: на чём закончили прошлую, какие ружья заряжены и какое состояние у героев.' },
-      { label: '🩺 Проверить канон', text: 'Проверь канон, хронологию и отсутствие запрещённых имён.' },
-      { label: '📥 Разбери Inbox', text: 'Разбери входящие файлы из папки 00_Inbox_Входящие, разложи по базе и убери отработанное в вырезанное.' }
+      { label: '🏛 Консилиум', text: '@консилиум Помоги придумать сильный сюжетный поворот для текущей сцены.' },
+      { label: '🤖 Конвейер Inbox', action: () => setView('import') }
     ];
 
     const cmdHtml = quickCmds.map((c, i) => `<button class="cmd-chip" data-qcmd="${i}">${c.label}</button>`).join('');
@@ -129,13 +135,16 @@
 
     box.querySelectorAll('[data-qcmd]').forEach(btn => {
       btn.onclick = () => {
-        $('chatInput').value = quickCmds[Number(btn.dataset.qcmd)].text;
-        sendMessage();
+        const item = quickCmds[Number(btn.dataset.qcmd)];
+        if (item.action) return item.action();
+        $('chatInput').value = item.text;
+        if (item.text.endsWith(' ')) $('chatInput').focus();
+        else sendMessage();
       };
     });
   }
 
-  /* ---------- Менеджер ключей и моделей ---------- */
+  /* ---------- Менеджер ключей, моделей и закрепления ролей ---------- */
   function renderKeysUI() {
     const box = $('keysList');
     if (!box) return;
@@ -160,7 +169,7 @@
           localStorage.setItem('omni.keypool_list', JSON.stringify(AI.pool));
           renderKeysUI();
           refreshModelDropdown();
-          toast('Ключ удалён. Нажмите «Сохранить и зашифровать всё».');
+          toast('Ключ удалён. Нажмите «💾 Сохранить и зашифровать всё».');
         };
       });
     }
@@ -171,8 +180,25 @@
     const sel = $('modelSelect');
     if (!sel || !window.aiRouter) return;
     const avail = aiRouter.getAvailableModels();
-    sel.innerHTML = `<option value="auto">🧠 Авто-подбор (${AI.pool.length} кл. / ${avail.length} мод.)</option>` +
-      avail.map(m => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('');
+    const optsHtml = avail.map(m => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('');
+    sel.innerHTML = `<option value="auto">🧠 Авто-подбор (${AI.pool.length} кл. / ${avail.length} мод.)</option>` + optsHtml;
+    if (AI.selected && Array.from(sel.options).some(o => o.value === AI.selected)) {
+      sel.value = AI.selected;
+    }
+
+    document.querySelectorAll('.role-sel').forEach(rs => {
+      const rKey = rs.dataset.role;
+      rs.innerHTML = `<option value="auto">🧠 Авто-подбор по умолчанию</option>` + optsHtml;
+      const saved = AI.roleModels?.[rKey];
+      if (saved && Array.from(rs.options).some(o => o.value === saved)) {
+        rs.value = saved;
+      }
+      rs.onchange = () => {
+        AI.roleModels[rKey] = rs.value;
+        localStorage.setItem('omni.role_models', JSON.stringify(AI.roleModels));
+        toast(`Модель закреплена за ролью! Нажмите «💾 Сохранить и зашифровать всё».`);
+      };
+    });
   }
 
   function setView(v) {
@@ -184,132 +210,220 @@
     if (v === 'sketch') renderSketches();
     if (v === 'books') renderBooksView();
     if (v === 'settings') renderKeysUI();
-    if (v === 'import') enhanceImportView();
+    if (v === 'import') renderImportConveyor();
   }
 
-  /* ---------- Интерактивный Граф Связей (SVG) и Ружья Чехова ---------- */
-  async function renderGraphView() {
-    const canvas = $('graphCanvas');
-    const details = $('graphDetails');
-    canvas.innerHTML = '<div class="empty-msg">Строю интерактивный граф Вселенной…</div>';
-
-    const data = await studioTools.buildGraphData();
-    const nodes = data.nodes;
-    const edges = data.edges;
-
-    if (!nodes.length) {
-      canvas.innerHTML = '<div class="empty-msg">Пока нет карточек персонажей для графа. Создайте героев во вкладке «📇 Герои».</div>';
-    } else {
-      const w = 960, h = 440, cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.36;
-      const pos = new Map();
-      nodes.forEach((n, i) => {
-        const ang = (2 * Math.PI * i) / nodes.length - Math.PI / 2;
-        pos.set(n.name, { x: cx + r * Math.cos(ang), y: cy + r * Math.sin(ang) });
-      });
-
-      const linesSvg = edges.map(e => {
-        const p1 = pos.get(e.from), p2 = pos.get(e.to);
-        if (!p1 || !p2) return '';
-        const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
-        return `
-          <line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="#7c5cfc" stroke-opacity="0.55" stroke-width="2" />
-          <rect x="${mx - 52}" y="${my - 10}" width="104" height="18" rx="6" fill="#1c1c22" stroke="#383844" />
-          <text x="${mx}" y="${my + 3}" text-anchor="middle" fill="#a78bfa" font-size="10" font-family="sans-serif">${esc(e.label.slice(0, 18))}</text>
-        `;
-      }).join('');
-
-      const nodesSvg = nodes.map(n => {
-        const p = pos.get(n.name);
-        return `
-          <g class="g-node" data-gpath="${esc(n.path)}" data-gname="${esc(n.name)}">
-            <circle cx="${p.x}" cy="${p.y}" r="24" fill="#25252d" stroke="#7c5cfc" stroke-width="2.5" />
-            <text x="${p.x}" y="${p.y + 4}" text-anchor="middle" fill="#ececef" font-size="12" font-weight="bold">${esc(n.name.slice(0, 2).toUpperCase())}</text>
-            <text x="${p.x}" y="${p.y + 40}" text-anchor="middle" fill="#ececef" font-size="12" font-weight="600">${esc(n.name)}</text>
-            <text x="${p.x}" y="${p.y + 53}" text-anchor="middle" fill="#71717a" font-size="10">${esc(n.world)}</text>
-          </g>
-        `;
-      }).join('');
-
-      canvas.innerHTML = `<svg viewBox="0 0 ${w} ${h}">${linesSvg}${nodesSvg}</svg>`;
-      canvas.querySelectorAll('.g-node').forEach(g => {
-        g.onclick = () => {
-          if (g.dataset.gpath) {
-            setView('files');
-            openFileInEditor(g.dataset.gpath);
-          } else {
-            toast(`Герой «${g.dataset.gname}» упомянут в Матрице связей`);
-          }
-        };
-      });
-    }
-
-    details.innerHTML = `
-      <div class="card">
-        <h3>🔗 Связи персонажей (${edges.length})</h3>
-        <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto">
-          ${edges.length ? edges.map(e => `<div style="font-size:12px;padding:6px 8px;background:var(--bg2);border-radius:7px"><b>${esc(e.from)}</b> ↔ <b>${esc(e.to)}</b>: <span style="color:var(--accent2)">${esc(e.label)}</span></div>`).join('') : '<span style="font-size:12px;color:var(--txt3)">Добавьте строки формата «- Герой А — Герой Б: союзники» в Матрица_Связей.md</span>'}
-        </div>
-      </div>
-      <div class="card">
-        <h3>🔫 Ружья Чехова (Заряжено: ${data.gunsCharged.length} · Выстрелило: ${data.gunsFired.length})</h3>
-        <div style="margin-top:8px;font-size:12px;display:flex;flex-direction:column;gap:5px">
-          ${data.gunsCharged.map(g => `<div style="color:var(--warn)">🟠 Заряжено: <b>${esc(g)}</b></div>`).join('')}
-          ${data.gunsFired.map(g => `<div style="color:var(--ok)">🟢 Выстрелило: ${esc(g)}</div>`).join('')}
-          ${(!data.gunsCharged.length && !data.gunsFired.length) ? '<span style="color:var(--txt3)">Пока нет карточек в папках Ружья_Чехова.</span>' : ''}
-        </div>
-      </div>
-    `;
-  }
-  /* ---------- Пакетная загрузка файлов во вкладке Импорт ---------- */
-  function enhanceImportView() {
+  /* ---------- ВЫДЕЛЕННЫЙ ИИ-БИБЛИОТЕКАРЬ И СВЕРЩИК (ЭКОНОМНЫЙ КОНВЕЙЕР) ---------- */
+  function renderImportConveyor() {
     const view = $('v-import');
-    if (!view || view.dataset.enhanced) return;
-    view.dataset.enhanced = '1';
+    if (!view) return;
     const container = view.querySelector('.container');
     if (!container) return;
 
-    const dropCard = document.createElement('div');
-    dropCard.className = 'card';
-    dropCard.style.cssText = 'margin-bottom:14px;border:1px dashed var(--accent);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap';
-    dropCard.innerHTML = `
-      <div>
-        <b>📂 Пакетная загрузка файлов (.md / .txt) в Inbox</b>
-        <div style="font-size:12px;color:var(--txt2)">Выберите сразу все старые файлы переписок — они загрузятся в 00_Inbox_Входящие/ для разбора ИИ.</div>
+    const inboxFiles = GH.tree.filter(f => f.path.includes('00_Inbox_Входящие/') && f.path.endsWith('.md') && !f.path.endsWith('README.md'));
+    const pinnedLib = AI.roleModels?.librarian && AI.roleModels.librarian !== 'auto'
+      ? aiRouter.findModelLabel(AI.roleModels.librarian)
+      : 'Авто-подбор (быстрая экономная модель)';
+
+    container.innerHTML = `
+      <div class="hero-card">
+        <h2>🤖 Выделенный ИИ-Библиотекарь и Сверщик Архива</h2>
+        <p>Закреплённая модель: <b>${esc(pinnedLib)}</b> · Режим жёсткой экономии токенов (без истории чата, обработка по 1 файлу с авто-паузой 3.5с, детектором конфликтов в <code>00_Конфликты_Канона.md</code> и очисткой Inbox).</p>
       </div>
-      <div>
-        <input type="file" id="batchFilesInput" multiple accept=".md,.txt,.markdown" style="display:none">
-        <button class="btn p" id="btnPickBatchFiles">⬆️ Выбрать файлы с устройства</button>
+
+      <div class="grid" style="margin-bottom:14px">
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+            <h3>1. Очередь файлов в Inbox (${inboxFiles.length})</h3>
+            <div style="display:flex;gap:6px">
+              <button class="btn" id="btnSelectAllInbox">☑ Все</button>
+              <button class="btn" id="btnRefreshInboxList">🔄</button>
+            </div>
+          </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:8px;cursor:pointer;color:var(--accent2)">
+            <input type="checkbox" id="chkEmochiFilter" checked> 🧹 Фильтр «Пылесос Emochi» (вырезать болтовню)
+          </label>
+          <div id="inboxQueueList" style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg)">
+            ${inboxFiles.length ? inboxFiles.map((f, i) => `
+              <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;padding:4px 6px;border-radius:6px;background:var(--bg2)">
+                <input type="checkbox" class="inb-chk" value="${esc(f.path)}" ${i < 5 ? 'checked' : ''}>
+                <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.path.split('/').pop())}</span>
+              </label>
+            `).join('') : '<div style="font-size:12px;color:var(--txt3);text-align:center;padding:20px">Папка 00_Inbox_Входящие пуста!</div>'}
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+            <button class="btn p" id="btnStartInboxRobot" style="flex:1">▶️ Запустить разбор выбранных</button>
+            <button class="btn" id="btnStopInboxRobot" style="display:none;background:var(--bad);color:#fff">⏹ Остановить</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>2. Загрузить новые файлы в Inbox</h3>
+          <p style="font-size:12px;color:var(--txt2);margin:6px 0">Выберите файлы (.md / .txt) с устройства или вставьте сырую переписку:</p>
+          <input type="file" id="batchFilesInput" multiple accept=".md,.txt,.markdown" style="display:none">
+          <button class="btn" id="btnPickBatchFiles" style="width:100%;margin-bottom:8px">⬆️ Загрузить файлы с ПК / телефона</button>
+          <textarea id="importText" class="field" style="min-height:115px;font-family:var(--mono)" placeholder="Или вставьте текст чата сюда…"></textarea>
+          <button class="btn p" id="btnSaveRawImport" style="margin-top:8px;width:100%">💾 Сохранить текст в очередь Inbox</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+          <b>📋 Журнал работы Библиотекаря:</b>
+          <span id="inboxProgressBadge" style="font:11.5px var(--mono);color:var(--accent2)">Ожидание запуска</span>
+        </div>
+        <pre id="importLog" style="background:var(--bg);border:1px solid var(--line);padding:12px;border-radius:9px;min-height:140px;max-height:320px;overflow-y:auto;white-space:pre-wrap;font:12px var(--mono);color:var(--txt2)">Выберите файлы слева и нажмите «▶️ Запустить разбор выбранных».</pre>
       </div>
     `;
-    container.insertBefore(dropCard, container.children[1]);
+
+    $('btnRefreshInboxList').onclick = async () => {
+      await ghApi.syncTree();
+      renderImportConveyor();
+    };
+
+    $('btnSelectAllInbox').onclick = () => {
+      const chks = Array.from(document.querySelectorAll('.inb-chk'));
+      const allChecked = chks.every(c => c.checked);
+      chks.forEach(c => c.checked = !allChecked);
+    };
 
     $('btnPickBatchFiles').onclick = () => $('batchFilesInput').click();
     $('batchFilesInput').onchange = async e => {
       const files = Array.from(e.target.files || []);
       if (!files.length) return;
       const log = $('importLog');
-      log.style.display = 'block';
       log.textContent = `⏳ Загружаю ${files.length} файлов в 00_Inbox_Входящие…\n`;
-      let okCount = 0;
       for (const f of files) {
         try {
           const txt = await f.text();
           const safeName = f.name.replace(/[^\wа-яА-ЯёЁ._-]/g, '_');
-          const path = `00_Издательство_и_Межмирье/00_Inbox_Входящие/${safeName}`;
-          await ghApi.writeFile(path, txt, `Импорт файла ${safeName}`);
-          okCount++;
+          await ghApi.writeFile(`00_Издательство_и_Межмирье/00_Inbox_Входящие/${safeName}`, txt, `Импорт ${safeName}`);
           log.textContent += `✅ Загружен: ${safeName}\n`;
         } catch (err) {
           log.textContent += `❌ Ошибка (${f.name}): ${err.message}\n`;
         }
       }
       await ghApi.syncTree();
-      refreshSelectors();
-      log.textContent += `\n🎉 Готово! Загружено ${okCount} из ${files.length}. Перейдите в «💬 Студия» и нажмите «📥 Разбери Inbox»!`;
-      toast(`Загружено файлов: ${okCount}`);
+      renderImportConveyor();
     };
+
+    $('btnSaveRawImport').onclick = async () => {
+      const txt = $('importText').value.trim();
+      if (!txt) return;
+      const p = `00_Издательство_и_Межмирье/00_Inbox_Входящие/Чат_${Date.now()}.md`;
+      await ghApi.writeFile(p, txt, 'Сохранение чата в Inbox');
+      $('importText').value = '';
+      await ghApi.syncTree();
+      renderImportConveyor();
+      toast('Добавлено в очередь Inbox!');
+    };
+
+    $('btnStopInboxRobot').onclick = () => {
+      if (ST.inboxAbort) ST.inboxAbort.abort();
+      ST.inboxRunning = false;
+      $('btnStopInboxRobot').style.display = 'none';
+      $('btnStartInboxRobot').disabled = false;
+      $('inboxProgressBadge').textContent = '⏹ Остановлено';
+    };
+
+    $('btnStartInboxRobot').onclick = runInboxConveyor;
   }
 
+  async function runInboxConveyor() {
+    if (ST.inboxRunning) return;
+    const selectedPaths = Array.from(document.querySelectorAll('.inb-chk:checked')).map(c => c.value);
+    if (!selectedPaths.length) {
+      toast('Отметьте галочками хотя бы один файл в очереди!');
+      return;
+    }
+
+    const log = $('importLog');
+    const badge = $('inboxProgressBadge');
+    const startBtn = $('btnStartInboxRobot');
+    const stopBtn = $('btnStopInboxRobot');
+    const cleanEmochi = $('chkEmochiFilter')?.checked ?? true;
+
+    ST.inboxRunning = true;
+    ST.inboxAbort = new AbortController();
+    startBtn.disabled = true;
+    stopBtn.style.display = 'inline-flex';
+    log.textContent = `🚀 Запуск экономного ИИ-Библиотекаря для ${selectedPaths.length} файлов…\n\n`;
+
+    const u = GH.activeUniv;
+    const canonSummary = await ghApi.readFile(`${u}/00_Ядро_и_Память/Канон_и_Законы.md`).then(r => r.text.slice(0, 2500)).catch(() => '');
+    let processedCount = 0;
+
+    for (let i = 0; i < selectedPaths.length; i++) {
+      if (ST.inboxAbort.signal.aborted) break;
+      const filePath = selectedPaths[i];
+      const fileName = filePath.split('/').pop();
+      badge.textContent = `Файл ${i + 1} из ${selectedPaths.length}: ${fileName}`;
+      log.textContent += `----------------------------------------\n📄 [${i + 1}/${selectedPaths.length}] Читаю: ${fileName}\n`;
+      log.scrollTop = log.scrollHeight;
+
+      try {
+        const fileData = await ghApi.readFile(filePath, true);
+        if (fileData.text.includes('[РАЗОБРАНО')) {
+          log.textContent += `⏭ Пропущен (уже разобран ранее).\n`;
+          continue;
+        }
+
+        const sysPrompt = [
+          `Ты ИИ-Библиотекарь Вселенной «${u}». Работай максимально сжато и экономь токены.`,
+          cleanEmochi ? 'ФИЛЬТР EMOCHI: Отбрось светскую болтовню, приветствия и повторные реплики — оставь только факты лора, анкеты и чистые сцены.' : '',
+          'Правила маршрутизации через write_file / remember_fact:',
+          `- Досье героев -> ${u}/03_Персонажи_и_Варианты/Имя_Героя/_index.md (укажи home_world)`,
+          `- Описания миров/секторов -> ${u}/02_Сектора_и_Миры/`,
+          `- Законы/лор -> ${u}/00_Ядро_и_Память/Канон_и_Законы.md`,
+          `- Противоречия с каноном -> ${u}/00_Ядро_и_Память/00_Конфликты_Канона.md`,
+          `- Сцены/наброски -> ${u}/07_Мастерская_Набросков/02_Сырые_Сцены_и_Диалоги/`,
+          `- Мусор/дубли -> ${u}/07_Мастерская_Набросков/04_Кладбище_Вырезанного/Архив_Inbox.md`,
+          `ЗАПРЕТ АВТО-ЦЕНЗОРА: Никаких старых имён (Арма, Мурей, Валтас, Камайн, Нитор).`,
+          `В конце вызови write_file для «${filePath}» с текстом «[РАЗОБРАНО И ПЕРЕНЕСЕНО В КАНОН — МОЖНО УДАЛИТЬ]».`,
+          `Краткий Канон:\n${canonSummary}`
+        ].filter(Boolean).join('\n');
+
+        const res = await aiRouter.generateAgentic([
+          { role: 'system', content: sysPrompt },
+          { role: 'user', content: `Разбери файл (${filePath}):\n\n${fileData.text.slice(0, 22000)}` }
+        ], 'canon', studioTools.TOOLS_SPEC, 0.2, step => {
+          if (step.type === 'tool_start') {
+            log.textContent += `  🛠 ${step.name}: ${step.args.path || step.args.fact || ''}\n`;
+            log.scrollTop = log.scrollHeight;
+          }
+        }, ST.inboxAbort.signal, 'librarian');
+
+        processedCount++;
+        log.textContent += `✅ Готово (${res.usedModel}): ${res.text.slice(0, 180).replace(/\n/g, ' ')}\n`;
+
+        // Умная пауза 3.5 сек между файлами, чтобы не упираться в Rate Limit
+        if (i < selectedPaths.length - 1 && !ST.inboxAbort.signal.aborted) {
+          await new Promise(r => setTimeout(r, 3500));
+        }
+      } catch (err) {
+        if (ST.inboxAbort.signal.aborted) {
+          log.textContent += `⏹ Прервано пользователем.\n`;
+          break;
+        }
+        log.textContent += `⚠️ Ошибка на файле ${fileName}: ${err.message}\n`;
+      }
+      log.scrollTop = log.scrollHeight;
+    }
+
+    if (processedCount > 0) {
+      await studioTools.logProgress(`Библиотекарь разобрал файлов из Inbox: ${processedCount}`);
+    }
+
+    ST.inboxRunning = false;
+    ST.inboxAbort = null;
+    startBtn.disabled = false;
+    stopBtn.style.display = 'none';
+    badge.textContent = '✅ Конвейер завершён';
+    await ghApi.syncTree();
+    refreshSelectors();
+    log.textContent += `\n🎉 Пакетная обработка завершена! Разобрано: ${processedCount}.`;
+    toast(`Библиотекарь завершил работу (${processedCount} файлов)`);
+  }
   function refreshSelectors() {
     const u = GH.activeUniv;
     const uSel = $('selUniverse');
@@ -364,7 +478,7 @@
 
   function newChat() {
     const id = 'chat_' + Date.now();
-    ST.chats.unshift({ id, title: 'Новая сессия', mode: ST.mode, msgs: [] });
+    ST.chats.unshift({ id, title: 'Новая сессия', mode: ST.mode, msgs: [], summary: '' });
     ST.activeChatId = id;
     saveChats();
     renderChatList();
@@ -384,7 +498,7 @@
         if (e.target.dataset.exp) {
           const c = ST.chats.find(x => x.id === e.target.dataset.exp);
           if (c) {
-            const md = `# ${c.title}\n\n` + c.msgs.map(m => `### ${m.role === 'user' ? 'Автор' : 'Omniverse ИИ'}\n\n${m.content}`).join('\n\n---\n\n');
+            const md = `# ${c.title}\n\n` + c.msgs.map(m => `### ${m.role === 'user' ? 'Автор' : (m.speaker || 'Omniverse ИИ')}\n\n${m.content}`).join('\n\n---\n\n');
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
             a.download = `${c.title.replace(/[^\wа-яА-ЯёЁ_-]/g, '_')}.md`;
@@ -414,18 +528,31 @@
     return `🛠 ${name}`;
   }
 
+  /* ---------- Авто-сжатие длинного диалога (экономия токенов при > 12 сообщений) ---------- */
+  async function compressHistoryIfNeeded(chat) {
+    if (chat.msgs.length <= 12) return;
+    const oldSlice = chat.msgs.slice(0, chat.msgs.length - 6);
+    const digest = oldSlice
+      .map(m => `${m.role === 'user' ? 'Автор' : 'ИИ'}: ${String(m.content || '').slice(0, 140).replace(/\n/g, ' ')}`)
+      .join(' | ');
+    chat.summary = (chat.summary ? chat.summary + ' -> ' : '') + digest.slice(0, 1200);
+    chat.msgs = chat.msgs.slice(-6);
+    saveChats();
+  }
+
   function renderMessages() {
     const box = $('chatInner');
     const chat = ST.chats.find(c => c.id === ST.activeChatId);
     if (!chat || !chat.msgs.length) {
+      const inboxCount = GH.tree.filter(f => f.path.includes('00_Inbox_Входящие/') && f.path.endsWith('.md') && !f.path.endsWith('README.md')).length;
       box.innerHTML = `<div class="hero-card" style="margin-top:24px">
-        <h2>✨ Omniverse Studio Pro · Все 25 модулей активны</h2>
-        <p style="margin-bottom:10px">Введите <b>/</b> в поле ввода для меню команд или напишите задачу обычным языком:</p>
+        <h2>✨ Единый Мульти-чат Omniverse Studio Pro 2.2</h2>
+        <p style="margin-bottom:10px">Меняйте модель вверху прямо посреди разговора или вызывайте специалистов через <b>@</b> / <b>/</b>. В Inbox сейчас файлов: <b>${inboxCount}</b>.</p>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;font-size:12px;color:var(--txt2)">
-          <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>«Утверждаем»</b> — запишет решения в канон с Diff и кнопкой отката</div>
-          <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>«🎬 Бриф главы»</b> — соберёт сводку перед новой главой</div>
-          <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>«🕸 Граф»</b> — живая карта связей героев и трекер ружей Чехова</div>
-          <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>«📁 Файлы»</b> — двухоконный Split-Screen, читалка и типографика</div>
+          <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>@консилиум</b> — спор 3-х моделей (Логик + Драматург + Скептик)</div>
+          <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>@дьявол</b> — Адвокат Дьявола (5 способов сломать сюжетный ход)</div>
+          <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>@писатель / @библиотекарь</b> — вызов закреплённой нейросети</div>
+          <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;border:1px solid var(--line)"><b>«Утверждаем»</b> — запись в канон с Паспортом коммита и кнопкой отката</div>
         </div>
       </div>`;
       return;
@@ -434,6 +561,15 @@
     chat.msgs.forEach((m, idx) => {
       const row = document.createElement('div');
       row.className = `msg ${m.role === 'user' ? 'user' : 'ai'}`;
+
+      let passportHtml = '';
+      if (m.role === 'ai' && m.committedPaths && m.committedPaths.length) {
+        const links = m.committedPaths.map(p => `<button class="commit-link" data-opencommit="${esc(p)}">📄 ${esc(p.split('/').pop())}</button>`).join('');
+        passportHtml = `<div class="commit-passport">
+          <div class="commit-passport-hdr">✅ Паспорт коммита: реально записано в GitHub (${m.committedPaths.length})</div>
+          <div class="commit-links">${links}</div>
+        </div>`;
+      }
 
       let qwenHtml = '';
       if (m.role === 'ai' && m.steps && m.steps.length) {
@@ -466,6 +602,8 @@
       row.innerHTML = `
         <div class="av">${m.role === 'user' ? 'Я' : 'Ω'}</div>
         <div class="msg-body">
+          ${m.role === 'ai' && m.speaker ? `<div class="speaker-tag">🤖 ${esc(m.speaker)}</div>` : ''}
+          ${passportHtml}
           ${qwenHtml}
           <div class="bubble">${m.role === 'user' ? esc(m.content) : formatRichText(m.content)}</div>
           ${m.meta ? `<div class="meta">${esc(m.meta)}</div>` : ''}
@@ -473,6 +611,7 @@
           ${m.role === 'ai' && !m.running ? `<div class="acts">
             <button data-act="approve">✅ Утвердить в базу</button>
             <button data-act="cont">✍️ Продолжить</button>
+            <button data-act="altmodel">⚖️ Другой ИИ</button>
             <button data-act="copy">📋 Копировать</button>
             <button data-act="sketch">📝 В Наброски</button>
             ${m.undoId ? `<button class="undo-btn" data-act="undo">↩️ Откатить правку</button>` : ''}
@@ -480,6 +619,14 @@
           </div>` : ''}
         </div>
       `;
+
+      row.querySelectorAll('[data-opencommit]').forEach(b => {
+        b.onclick = () => {
+          setView('files');
+          openFileInEditor(b.dataset.opencommit);
+        };
+      });
+
       if (m.role === 'user' && !ST.busy) {
         row.querySelector('[data-act="edit"]').onclick = () => {
           $('chatInput').value = m.content;
@@ -498,6 +645,19 @@
           $('chatInput').value = 'Продолжи сцену дальше в том же стиле, сохраняя динамику и ритм.';
           sendMessage();
         };
+        row.querySelector('[data-act="altmodel"]').onclick = () => {
+          const prevUser = chat.msgs[idx - 1];
+          if (!prevUser || prevUser.role !== 'user') return;
+          const avail = aiRouter.getAvailableModels();
+          if (avail.length > 1) {
+            const nextM = avail.find(x => x.label !== m.speaker) || avail[0];
+            AI.selected = nextM.id;
+            $('modelSelect').value = nextM.id;
+            toast(`Переключено на ${nextM.label} для второго мнения!`);
+          }
+          $('chatInput').value = prevUser.content;
+          sendMessage();
+        };
         row.querySelector('[data-act="copy"]').onclick = () => { navigator.clipboard.writeText(m.content); toast('Скопировано'); };
         row.querySelector('[data-act="sketch"]').onclick = async () => {
           const p = `${GH.activeUniv}/07_Мастерская_Набросков/02_Сырые_Сцены_и_Диалоги/Сцена_${Date.now()}.md`;
@@ -511,6 +671,7 @@
             try {
               const cnt = await studioTools.undoTurn(m.undoId);
               m.undoId = null;
+              m.committedPaths = [];
               saveChats();
               await ghApi.syncTree();
               refreshSelectors();
@@ -575,14 +736,17 @@
     if (!ST.activeChatId) newChat();
     const chat = ST.chats.find(c => c.id === ST.activeChatId);
     if (!chat.msgs.length) chat.title = text.slice(0, 42);
+    await compressHistoryIfNeeded(chat);
     chat.msgs.push({ role: 'user', content: text });
 
     const aiMsg = {
       role: 'ai',
+      speaker: '',
       content: 'Анализирую контекст и подключаю агента…',
       running: true,
       liveStatus: 'Инициализация агента…',
-      steps: []
+      steps: [],
+      committedPaths: []
     };
     chat.msgs.push(aiMsg);
     renderChatList();
@@ -596,6 +760,7 @@
     try {
       const ctx = await studioTools.buildSmartContext({
         mode: ST.mode,
+        userText: text,
         worldPath: $('selWorld').value,
         charFolder: $('selChar').value,
         charFolder2: $('selChar2').value,
@@ -603,9 +768,13 @@
         extraFiles: Array.from(ST.extraContext)
       });
 
+      const sysFull = chat.summary
+        ? `${ctx.sysText}\n\n=== СЖАТЫЙ КОНСПЕКТ РАННЕЙ ЧАСТИ ДИАЛОГА ===\n${chat.summary}`
+        : ctx.sysText;
+
       const history = [
-        { role: 'system', content: ctx.sysText },
-        ...chat.msgs.slice(0, -1).slice(-16).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content }))
+        { role: 'system', content: sysFull },
+        ...chat.msgs.slice(0, -1).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content }))
       ];
 
       const tools = studioTools.TOOLS_SPEC;
@@ -627,8 +796,12 @@
         renderMessages();
       }, ST.abortCtrl.signal);
 
-      const undoId = studioTools.finishTurnTracking();
-      if (undoId) aiMsg.undoId = undoId;
+      const track = studioTools.finishTurnTracking();
+      if (track.undoId) aiMsg.undoId = track.undoId;
+      if (track.committedPaths.length) {
+        aiMsg.committedPaths = track.committedPaths;
+        await studioTools.logProgress(`Обновлено файлов в чате: ${track.committedPaths.map(p => p.split('/').pop()).join(', ')}`);
+      }
 
       if (res.didWrite) {
         await ghApi.syncTree();
@@ -638,8 +811,10 @@
       const sec = ((performance.now() - t0) / 1000).toFixed(1);
       aiMsg.running = false;
       aiMsg.elapsed = sec;
+      aiMsg.speaker = res.usedModel;
       aiMsg.content = res.text || 'Готово.';
-      aiMsg.meta = `Модель: ${res.usedModel} · Время: ${sec}с · Контекст: ${ctx.attached.length} файлов`;
+      const radarNote = ctx.radarHits.length ? ` · Радар: +${ctx.radarHits.length}` : '';
+      aiMsg.meta = `Время: ${sec}с · Контекст: ${ctx.attached.length} ф.${radarNote}`;
     } catch (e) {
       studioTools.finishTurnTracking();
       aiMsg.running = false;
@@ -650,6 +825,86 @@
       saveChats();
       renderMessages();
     }
+  }
+
+  /* ---------- Граф связей, Мульти-таймлайн и Ружья Чехова ---------- */
+  async function renderGraphView() {
+    const canvas = $('graphCanvas');
+    const details = $('graphDetails');
+    canvas.innerHTML = '<div class="empty-msg">Строю интерактивный граф Вселенной…</div>';
+
+    const data = await studioTools.buildGraphData();
+    const nodes = data.nodes;
+    const edges = data.edges;
+
+    if (!nodes.length) {
+      canvas.innerHTML = '<div class="empty-msg">Пока нет карточек персонажей для графа. Создайте героев во вкладке «📇 Герои».</div>';
+    } else {
+      const w = 960, h = 400, cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.35;
+      const pos = new Map();
+      nodes.forEach((n, i) => {
+        const ang = (2 * Math.PI * i) / nodes.length - Math.PI / 2;
+        pos.set(n.name, { x: cx + r * Math.cos(ang), y: cy + r * Math.sin(ang) });
+      });
+
+      const linesSvg = edges.map(e => {
+        const p1 = pos.get(e.from), p2 = pos.get(e.to);
+        if (!p1 || !p2) return '';
+        const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+        return `
+          <line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="#7c5cfc" stroke-opacity="0.55" stroke-width="2" />
+          <rect x="${mx - 54}" y="${my - 10}" width="108" height="18" rx="6" fill="#1c1c22" stroke="#383844" />
+          <text x="${mx}" y="${my + 3}" text-anchor="middle" fill="#a78bfa" font-size="10" font-family="sans-serif">${esc(e.label.slice(0, 18))}</text>
+        `;
+      }).join('');
+
+      const nodesSvg = nodes.map(n => {
+        const p = pos.get(n.name);
+        return `
+          <g class="g-node" data-gpath="${esc(n.path)}" data-gname="${esc(n.name)}">
+            <circle cx="${p.x}" cy="${p.y}" r="23" fill="#25252d" stroke="#7c5cfc" stroke-width="2.5" />
+            <text x="${p.x}" y="${p.y + 4}" text-anchor="middle" fill="#ececef" font-size="12" font-weight="bold">${esc(n.name.slice(0, 2).toUpperCase())}</text>
+            <text x="${p.x}" y="${p.y + 39}" text-anchor="middle" fill="#ececef" font-size="12" font-weight="600">${esc(n.name)}</text>
+            <text x="${p.x}" y="${p.y + 52}" text-anchor="middle" fill="#71717a" font-size="10">${esc(n.world)}</text>
+          </g>
+        `;
+      }).join('');
+
+      canvas.innerHTML = `<svg viewBox="0 0 ${w} ${h}">${linesSvg}${nodesSvg}</svg>`;
+      canvas.querySelectorAll('.g-node').forEach(g => {
+        g.onclick = () => {
+          if (g.dataset.gpath) {
+            setView('files');
+            openFileInEditor(g.dataset.gpath);
+          } else {
+            toast(`Герой «${g.dataset.gname}» упомянут в Матрице связей`);
+          }
+        };
+      });
+    }
+
+    details.innerHTML = `
+      <div class="card">
+        <h3>🔗 Связи персонажей (${edges.length})</h3>
+        <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto">
+          ${edges.length ? edges.map(e => `<div style="font-size:12px;padding:6px 8px;background:var(--bg2);border-radius:7px"><b>${esc(e.from)}</b> ↔ <b>${esc(e.to)}</b>: <span style="color:var(--accent2)">${esc(e.label)}</span></div>`).join('') : '<span style="font-size:12px;color:var(--txt3)">Добавьте строки формата «- Герой А — Герой Б: союзники» в Матрица_Связей.md</span>'}
+        </div>
+      </div>
+      <div class="card">
+        <h3>⏳ Мульти-таймлайн (${data.timelineLines.length})</h3>
+        <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;font-size:12px">
+          ${data.timelineLines.length ? data.timelineLines.map(t => `<div style="padding:5px 8px;border-left:2px solid var(--info);background:var(--bg2);border-radius:4px">${esc(t)}</div>`).join('') : '<span style="color:var(--txt3)">Заполните файл Таймлайн.md для отображения хронологии.</span>'}
+        </div>
+      </div>
+      <div class="card">
+        <h3>🔫 Ружья Чехова (${data.gunsCharged.length} / ${data.gunsFired.length})</h3>
+        <div style="margin-top:8px;font-size:12px;display:flex;flex-direction:column;gap:5px">
+          ${data.gunsCharged.map(g => `<div style="color:var(--warn)">🟠 Заряжено: <b>${esc(g)}</b></div>`).join('')}
+          ${data.gunsFired.map(g => `<div style="color:var(--ok)">🟢 Выстрелило: ${esc(g)}</div>`).join('')}
+          ${(!data.gunsCharged.length && !data.gunsFired.length) ? '<span style="color:var(--txt3)">Пока нет карточек в папках Ружья_Чехова.</span>' : ''}
+        </div>
+      </div>
+    `;
   }
 
   /* ---------- Мастерская Набросков + Склейка в главу ---------- */
@@ -728,7 +983,6 @@
     }
   }
 
-  /* ---------- Дерево файлов с Избранным ⭐ ---------- */
   function renderFileTree() {
     const treeBox = $('fTree');
     const q = $('fSearch').value.trim().toLowerCase();
@@ -762,7 +1016,7 @@
     });
   }
 
-  /* ---------- Редактор файлов: Split-Screen, Читалка, Типографика, Снимки ---------- */
+  /* ---------- Редактор файлов + Ночной сторож при Ctrl+S ---------- */
   async function openFileInEditor(path) {
     const main = $('fMain');
     main.innerHTML = '<div class="empty-msg">Загрузка файла с GitHub…</div>';
@@ -783,6 +1037,7 @@
           <button class="btn" id="btnFileArchive" style="color:var(--warn)">🗑</button>
           <button class="btn p" id="btnFileSave">💾 Сохранить</button>
         </div>
+        <div id="nightWatchBar" style="display:none;margin-bottom:8px;padding:7px 10px;border-radius:8px;background:rgba(245,158,11,.15);border:1px solid var(--warn);font-size:12px;color:var(--warn)"></div>
         <div class="ed-split ${ST.dualMode ? 'dual' : ''}" id="edSplitBox">
           <div style="display:flex;flex-direction:column;min-height:0">
             <textarea id="edArea" class="field" style="flex:1;min-height:460px;font-family:var(--mono);line-height:1.6">${esc(f.text)}</textarea>
@@ -797,8 +1052,21 @@
       `;
 
       const area = $('edArea');
+      const runNightWatch = () => {
+        const warns = studioTools.nightWatchCheck(area.value);
+        const bar = $('nightWatchBar');
+        if (warns.length) {
+          bar.style.display = 'block';
+          bar.textContent = `🛡 Ночной сторож: ${warns.join(' · ')}`;
+        } else {
+          bar.style.display = 'none';
+        }
+      };
+      runNightWatch();
+
       area.oninput = () => {
         $('edWordCount').textContent = `${countWords(area.value)} сл.`;
+        runNightWatch();
       };
 
       $('btnTypo').onclick = () => {
@@ -839,6 +1107,7 @@
       };
 
       const saveFn = async () => {
+        runNightWatch();
         try {
           await ghApi.writeFile(path, area.value, `Правка файла ${path}`);
           toast('✅ Сохранено и закоммичено в GitHub!');
@@ -879,7 +1148,6 @@
     } catch (e) { main.innerHTML = `<div class="empty-msg">Ошибка: ${esc(e.message)}</div>`; }
   }
 
-  /* ---------- Вкладка Книги: Счётчик слов, Сборка и Глобальная замена ---------- */
   async function renderBooksView() {
     const u = GH.activeUniv;
     const books = GH.tree.filter(f => (f.path.startsWith(`${u}/05_Книги_и_Рукописи/`) || f.path.startsWith(`${u}/08_Книги_и_Рукописи/`)) && f.path.endsWith('_index.md'));
@@ -908,6 +1176,7 @@
     loadChats();
 
     try { AI.pool = JSON.parse(localStorage.getItem('omni.keypool_list') || '[]'); } catch (e) { AI.pool = []; }
+    try { AI.roleModels = JSON.parse(localStorage.getItem('omni.role_models') || '{}'); } catch (e) { AI.roleModels = {}; }
 
     $('cfgRepo').value = GH.cfg.repo || 'fdstory/creative-vault';
     $('cfgGhToken').value = GH.cfg.token || '';
@@ -939,7 +1208,6 @@
       }
     });
 
-    /* Кнопка «⚡ Быстрая идея» */
     $('btnQuickIdea').onclick = () => {
       $('quickIdeaText').value = '';
       $('ideaModal').style.display = 'flex';
@@ -955,7 +1223,6 @@
       toast('⚡ Заметка отправлена в Inbox!');
     };
 
-    /* Кнопка «⏱ Спринт 15 мин» */
     $('btnSprint').onclick = () => {
       if (ST.sprintTimer) {
         clearInterval(ST.sprintTimer);
@@ -981,10 +1248,8 @@
     };
 
     $('btnRefreshGraph').onclick = renderGraphView;
-    $('btnEditMatrix').onclick = () => {
-      setView('files');
-      openFileInEditor(`${GH.activeUniv}/00_Ядро_и_Память/Матрица_Связей.md`);
-    };
+    $('btnEditMatrix').onclick = () => { setView('files'); openFileInEditor(`${GH.activeUniv}/00_Ядро_и_Память/Матрица_Связей.md`); };
+    $('btnEditTimeline').onclick = () => { setView('files'); openFileInEditor(`${GH.activeUniv}/00_Ядро_и_Память/Таймлайн.md`); };
 
     $('btnStitchSketches').onclick = () => {
       const paths = Array.from(ST.selectedSketches);
@@ -1006,6 +1271,18 @@
         const res = await studioTools.globalReplaceAll(f, w);
         await ghApi.syncTree();
         toast(`✅ Заменено совпадений: ${res.totalHits} (в ${res.changedFiles} файлах)`);
+      } catch (err) { toast(`❌ ${err.message}`); }
+    };
+
+    $('btnFullBackup').onclick = async () => {
+      toast('📦 Собираю полный бэкап Вселенной…');
+      try {
+        const b = await studioTools.exportFullUniverseBackup();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([b.content], { type: 'text/markdown;charset=utf-8' }));
+        a.download = b.filename;
+        a.click();
+        toast(`✅ Бэкап ${b.filename} скачан!`);
       } catch (err) { toast(`❌ ${err.message}`); }
     };
 
@@ -1058,6 +1335,7 @@
       const branchClean = $('cfgBranch').value.trim() || 'main';
       ghApi.saveCfg({ repo: repoClean, token: tokenClean, branch: branchClean });
       localStorage.setItem('omni.keypool_list', JSON.stringify(AI.pool));
+      localStorage.setItem('omni.role_models', JSON.stringify(AI.roleModels));
       if (window.vaultLock) await window.vaultLock.saveEncryptedVault();
       await connectVault();
     };
@@ -1065,7 +1343,8 @@
     $('btnExportKeys').onclick = () => {
       const bundle = {
         gh: { repo: $('cfgRepo').value.trim(), token: $('cfgGhToken').value.trim(), branch: $('cfgBranch').value.trim() || 'main' },
-        keypool_list: AI.pool
+        keypool_list: AI.pool,
+        role_models: AI.roleModels
       };
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }));
@@ -1090,10 +1369,14 @@
           AI.pool = data.keypool_list;
           localStorage.setItem('omni.keypool_list', JSON.stringify(AI.pool));
         }
+        if (data.role_models && typeof data.role_models === 'object') {
+          AI.roleModels = data.role_models;
+          localStorage.setItem('omni.role_models', JSON.stringify(AI.roleModels));
+        }
         renderKeysUI();
         if (window.vaultLock) await window.vaultLock.saveEncryptedVault();
         await connectVault();
-        toast('Все ключи загружены и зашифрованы!');
+        toast('Все ключи и ролевые настройки загружены!');
       } catch (err) { toast('Ошибка чтения файла ключей'); }
     };
 
@@ -1120,7 +1403,7 @@
       if (!name) return;
       const slug = name.trim().replace(/\s+/g, '_');
       const base = `${GH.activeUniv}/03_Персонажи_и_Варианты/${slug}`;
-      await ghApi.writeFile(`${base}/_index.md`, `---\ntitle: ${name}\ntype: персона\nhome_world: Мир_База_Отделов\ncurrent_world: Мир_База_Отделов\nvisited_worlds: [Мир_База_Отделов]\nstatus: канон\n---\n\n# ${name}\n\n## Паспорт и Внешность\n`, `Новый персонаж: ${name}`);
+      await ghApi.writeFile(`${base}/_index.md`, `---\ntitle: ${name}\ntype: персона\nhome_world: Мир_База_Отделов\ncurrent_world: Мир_База_Отделов\nvisited_worlds: [Мир_База_Отделов]\nstatus: канон\n---\n\n# ${name}\n\n## Паспорт и Внешность\n\n## Актуальное состояние, травмы и инвентарь\n`, `Новый персонаж: ${name}`);
       await ghApi.writeFile(`${base}/Речевой_Портрет_RP.md`, `# Речевой портрет: ${name}\n\n- Манера речи:\n`, 'Речь персонажа');
       await ghApi.writeFile(`${base}/_secret_Тайны_и_Спойлеры.md`, `# Скрытые мотивы и тайны: ${name}\n\n`, 'Секретный файл персонажа');
       await ghApi.syncTree();
@@ -1148,29 +1431,6 @@
 
     $('btnBuildFb2').onclick = () => downloadCompiledBook('fb2');
     $('btnBuildMd').onclick = () => downloadCompiledBook('md');
-
-    $('btnSaveRawImport').onclick = async () => {
-      const txt = $('importText').value.trim();
-      if (!txt) return;
-      const p = `00_Издательство_и_Межмирье/00_Inbox_Входящие/Чат_${Date.now()}.md`;
-      await ghApi.writeFile(p, txt, 'Сохранение сырого чата в Inbox');
-      toast('Чат сохранён в 00_Inbox_Входящие!');
-    };
-
-    $('btnProcessImport').onclick = async () => {
-      const txt = $('importText').value.trim();
-      if (!txt) return;
-      const log = $('importLog');
-      log.style.display = 'block';
-      log.textContent = '⏳ ИИ анализирует переписку, проверяет цензор и раскладывает факты…';
-      try {
-        const res = await aiRouter.generateAgentic([
-          { role: 'system', content: 'Ты сортировщик архива. Извлеки из диалога: 1) ключевые решения для Памяти Архива, 2) художественные сцены для Набросков. Вызови remember_fact для решений и write_file для сцен в 07_Мастерская_Набросков/02_Сырые_Сцены_и_Диалоги/.' },
-          { role: 'user', content: txt.slice(0, 35000) }
-        ], 'canon', studioTools.TOOLS_SPEC, 0.3);
-        log.textContent = res.text;
-      } catch (e) { log.textContent = `⚠️ ${e.message}`; }
-    };
 
     if (!ST.chats.length) newChat();
     else {

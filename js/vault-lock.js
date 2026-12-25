@@ -1,4 +1,4 @@
-/** VAULT-LOCK · Защита ключей AES-GCM + Сессионная разблокировка (без пароля при F5) **/
+/** VAULT-LOCK · Шифрование AES-GCM + Сессионная разблокировка + Сохранение ролевых привязок **/
 (function () {
   'use strict';
 
@@ -48,7 +48,8 @@
       gh_repo: localStorage.getItem('omni.gh_repo') || '',
       gh_token: localStorage.getItem('omni.gh_token') || '',
       gh_branch: localStorage.getItem('omni.gh_branch') || 'main',
-      keypool_list: localStorage.getItem('omni.keypool_list') || '[]'
+      keypool_list: localStorage.getItem('omni.keypool_list') || '[]',
+      role_models: localStorage.getItem('omni.role_models') || '{}'
     };
     const encStr = await encryptObj(bundle, activePass);
     localStorage.setItem(STORE_KEY, encStr);
@@ -67,6 +68,7 @@
     if (bundle.gh_token) localStorage.setItem('omni.gh_token', bundle.gh_token);
     if (bundle.gh_branch) localStorage.setItem('omni.gh_branch', bundle.gh_branch);
     if (bundle.keypool_list) localStorage.setItem('omni.keypool_list', bundle.keypool_list);
+    if (bundle.role_models) localStorage.setItem('omni.role_models', bundle.role_models);
     activePass = pass;
     sessionStorage.setItem(SESS_PASS, pass);
     return true;
@@ -81,8 +83,8 @@
     ov.innerHTML = `
       <div style="width:100%;max-width:380px;background:#141418;border:1px solid #2a2a33;border-radius:16px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.7)">
         <div style="width:42px;height:42px;border-radius:11px;background:linear-gradient(135deg,#7c5cfc,#a78bfa);display:grid;place-items:center;font-weight:700;font-size:20px;margin-bottom:14px">Ω</div>
-        <h2 style="font-size:18px;margin-bottom:6px">${hasVault ? 'Студия заблокирована' : 'Создайте Мастер-пароль'}</h2>
-        <p style="font-size:12.5px;color:#a1a1aa;margin-bottom:14px">${hasVault ? 'Введите ваш Мастер-пароль для доступа к ключам и Вселенной.' : 'Пароль зашифрует ваши API-ключи и токен GitHub прямо в браузере.'}</p>
+        <h2 style="font-size:18px;margin-bottom:6px">${hasVault ? 'Omniverse Studio Pro 2.2' : 'Создайте Мастер-пароль'}</h2>
+        <p style="font-size:12.5px;color:#a1a1aa;margin-bottom:14px">${hasVault ? 'Введите ваш Мастер-пароль для доступа к ключам и Вселенной.' : 'Пароль зашифрует ваши API-ключи и токен GitHub в браузере.'}</p>
         <input id="omniPassInp" type="password" placeholder="Введите пароль…" style="width:100%;background:#1c1c22;border:1px solid #383844;border-radius:9px;padding:10px 12px;color:#fff;font-size:14px;outline:none;margin-bottom:10px">
         <div id="omniLockErr" style="color:#ef4444;font-size:12px;margin-bottom:10px;display:none"></div>
         <button id="omniUnlockBtn" style="width:100%;padding:10px;border-radius:9px;background:#7c5cfc;color:#fff;font-weight:600;font-size:14px;cursor:pointer;border:none">${hasVault ? 'Разблокировать' : 'Сохранить пароль и войти'}</button>
