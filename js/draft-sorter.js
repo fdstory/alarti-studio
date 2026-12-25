@@ -1,4 +1,4 @@
-/** DRAFT-SORTER · v3.0.1: Умный распределитель черновиков с уточняющими вопросами автору **/
+/** DRAFT-SORTER · v3.0.2: Исправленный синтаксис распределителя черновиков **/
 (function () {
   'use strict';
 
@@ -144,7 +144,7 @@
     ].filter(Boolean).join('\n');
 
     try {
-      const candidates = new Array();
+      const candidates = [];
       const pinned = AI.roleModels?.librarian;
       if (pinned && pinned !== 'auto') candidates.push(pinned);
       aiRouter.getAvailableModels().forEach(m => {
@@ -159,10 +159,11 @@
 
       for (const mid of candidates) {
         try {
-          const res = await aiRouter.callSingleModel(mid, [
+          const msgList = [
             { role: 'system', content: sysPrompt },
             { role: 'user', content: `Разбери и распредели этот текст:\n\n${raw.slice(0, 24000)}` }
-          ], new Array(), 0.2, null, false, null);
+          ];
+          const res = await aiRouter.callSingleModel(mid, msgList, [], 0.2, null, false, null);
           rawJson = res.text;
           usedModel = aiRouter.findModelLabel(mid);
           break;
@@ -186,7 +187,7 @@
         category: b.category || 'Заметка',
         targetPath: b.suggestedPath || `${u}/07_Мастерская_Набросков/02_Сырые_Сцены_и_Диалоги/Фрагмент_${Date.now()}.md`,
         question: b.question || '',
-        options: Array.isArray(b.options) ? b.options : new Array(),
+        options: Array.isArray(b.options) ? b.options : [],
         pickedOptIdx: 0,
         cleanedText: b.cleanedText || ''
       }));
@@ -308,7 +309,7 @@
 
     const byPath = new Map();
     for (const b of active) {
-      if (!byPath.has(b.targetPath)) byPath.set(b.targetPath, new Array());
+      if (!byPath.has(b.targetPath)) byPath.set(b.targetPath, []);
       byPath.get(b.targetPath).push(b);
     }
 
@@ -334,7 +335,7 @@
       }
 
       await studioTools.logProgress(`Распределитель разложил ${active.length} блоков в ${writtenFiles} файлов`);
-      SORTER.blocks = new Array();
+      SORTER.blocks = [];
       SORTER.sourceFullText = '';
       SORTER.sourcePath = '';
       if (onAfterCommit) await onAfterCommit();
