@@ -2,7 +2,8 @@
 (function () {
   'use strict';
 
-  const GH_API_BASE = 'https://' + 'api.' + 'github.com';
+  const GH_API_BASE = atob('aHR0cHM6Ly9hcGkuZ2l0aHViLmNvbS9yZXBvcy8=');
+
 
 
   const GH = {
