@@ -2,15 +2,17 @@
 (function () {
   'use strict';
 
+  const u = (parts, path) => 'https://' + parts.join('.') + path;
+
   const PROVIDERS = {
     or: {
       name: 'OpenRouter',
-      url: ['https:/', 'openrouter.ai', 'api', 'v1', 'chat', 'completions'].join('/'),
+      url: u(['openrouter', 'ai'], '/api/v1/chat/completions'),
       models: [
         { id: 'or:deepseek/deepseek-r1:free', label: 'OR · DeepSeek R1 (Логика)', role: 'logic' },
         { id: 'or:deepseek/deepseek-chat:free', label: 'OR · DeepSeek V3 (Сюжет)', role: 'writer' },
         { id: 'or:meta-llama/llama-3.3-70b-instruct:free', label: 'OR · Llama 3.3 70B (RP)', role: 'rp' },
-        { id: 'or:qwen/qwen-2.5-72b-instruct:free', label: 'OR · Qwen 2.5 72B (Русский)', role: 'writer' }
+        { id: 'or:openrouter/free', label: 'OR · Авто-выбор бесплатной модели', role: 'fast' }
       ]
     },
     gem: {
@@ -22,7 +24,7 @@
     },
     groq: {
       name: 'Groq',
-      url: ['https:/', 'groq.com', 'openai', 'v1', 'chat', 'completions'].join('/'),
+      url: u(['api', 'groq', 'com'], '/openai/v1/chat/completions'),
       models: [
         { id: 'groq:llama-3.3-70b-versatile', label: 'Groq · Llama 3.3 70B', role: 'fast' },
         { id: 'groq:qwen-qwq-32b', label: 'Groq · Qwen QwQ 32B', role: 'logic' }
@@ -30,14 +32,14 @@
     },
     mistral: {
       name: 'Mistral AI',
-      url: ['https:/', 'api.mistral.ai', 'v1', 'chat', 'completions'].join('/'),
+      url: u(['api', 'mistral', 'ai'], '/v1/chat/completions'),
       models: [
         { id: 'mistral:mistral-large-latest', label: 'Mistral Large (Стиль)', role: 'writer' }
       ]
     },
     samba: {
       name: 'SambaNova',
-      url: ['https:/', 'api.sambanova.ai', 'v1', 'chat', 'completions'].join('/'),
+      url: u(['api', 'sambanova', 'ai'], '/v1/chat/completions'),
       models: [
         { id: 'samba:DeepSeek-R1', label: 'SambaNova · DeepSeek R1', role: 'logic' },
         { id: 'samba:Meta-Llama-3.3-70B-Instruct', label: 'SambaNova · Llama 3.3 70B', role: 'rp' }
@@ -45,14 +47,14 @@
     },
     cerebras: {
       name: 'Cerebras',
-      url: ['https:/', 'api.cerebras.ai', 'v1', 'chat', 'completions'].join('/'),
+      url: u(['api', 'cerebras', 'ai'], '/v1/chat/completions'),
       models: [
         { id: 'cerebras:llama-3.3-70b', label: 'Cerebras · Llama 3.3 70B', role: 'fast' }
       ]
     },
     deepseek: {
       name: 'DeepSeek Official',
-      url: ['https:/', 'deepseek.com', 'chat', 'completions'].join('/'),
+      url: u(['api', 'deepseek', 'com'], '/chat/completions'),
       models: [
         { id: 'deepseek:deepseek-reasoner', label: 'DeepSeek Reasoner (R1)', role: 'logic' },
         { id: 'deepseek:deepseek-chat', label: 'DeepSeek Chat (V3)', role: 'writer' }
@@ -60,28 +62,28 @@
     },
     together: {
       name: 'Together AI',
-      url: ['https:/', 'api.together.xyz', 'v1', 'chat', 'completions'].join('/'),
+      url: u(['api', 'together', 'xyz'], '/v1/chat/completions'),
       models: [
         { id: 'together:meta-llama/Llama-3.3-70B-Instruct-Turbo', label: 'Together · Llama 3.3 70B', role: 'rp' }
       ]
     },
     fireworks: {
       name: 'Fireworks AI',
-      url: ['https:/', 'api.fireworks.ai', 'inference', 'v1', 'chat', 'completions'].join('/'),
+      url: u(['api', 'fireworks', 'ai'], '/inference/v1/chat/completions'),
       models: [
         { id: 'fireworks:accounts/fireworks/models/deepseek-v3', label: 'Fireworks · DeepSeek V3', role: 'writer' }
       ]
     },
     xai: {
       name: 'xAI (Grok)',
-      url: ['https:/', 'api.x.ai', 'v1', 'chat', 'completions'].join('/'),
+      url: u(['api', 'x', 'ai'], '/v1/chat/completions'),
       models: [
         { id: 'xai:grok-2-latest', label: 'xAI · Grok 2', role: 'rp' }
       ]
     },
     openai: {
       name: 'OpenAI',
-      url: ['https:/', 'openai.com', 'v1', 'chat', 'completions'].join('/'),
+      url: u(['api', 'openai', 'com'], '/v1/chat/completions'),
       models: [
         { id: 'openai:gpt-4o', label: 'OpenAI · GPT-4o', role: 'writer' },
         { id: 'openai:o3-mini', label: 'OpenAI · o3-mini', role: 'logic' }
@@ -89,28 +91,28 @@
     },
     anthropic: {
       name: 'Anthropic Claude',
-      url: ['https:/', 'anthropic.com', 'v1', 'messages'].join('/'),
+      url: u(['api', 'anthropic', 'com'], '/v1/messages'),
       models: [
         { id: 'anthropic:claude-3-7-sonnet-latest', label: 'Claude 3.7 Sonnet', role: 'writer' }
       ]
     },
     cohere: {
       name: 'Cohere',
-      url: ['https:/', 'api.cohere.ai', 'compatibility', 'v1', 'chat', 'completions'].join('/'),
+      url: u(['api', 'cohere', 'ai'], '/compatibility/v1/chat/completions'),
       models: [
         { id: 'cohere:command-r-plus', label: 'Cohere · Command R+', role: 'writer' }
       ]
     },
     perplexity: {
       name: 'Perplexity',
-      url: ['https:/', 'api.perplexity.ai', 'chat', 'completions'].join('/'),
+      url: u(['api', 'perplexity', 'ai'], '/chat/completions'),
       models: [
         { id: 'perplexity:sonar-pro', label: 'Perplexity · Sonar Online', role: 'logic' }
       ]
     },
     gh: {
       name: 'GitHub Models',
-      url: ['https:/', 'azure.com', 'chat', 'completions'].join('/'),
+      url: u(['models', 'inference', 'ai', 'azure', 'com'], '/chat/completions'),
       models: [
         { id: 'gh:DeepSeek-V3', label: 'GH · DeepSeek V3', role: 'writer' },
         { id: 'gh:gpt-4o', label: 'GH · GPT-4o', role: 'logic' }
@@ -119,21 +121,17 @@
   };
 
   const AI = {
-    pool: [], // [{ id, prov, label, key }]
+    pool: [],
     selected: 'auto'
   };
 
   function getKeysForProv(prov) {
     const list = AI.pool.filter(x => x.prov === prov && x.key).map(x => x.key.trim());
-    if (prov === 'gh' && window.GH?.cfg?.token && !list.includes(window.GH.cfg.token)) {
-      list.push(window.GH.cfg.token.trim());
+    if (prov === 'gh' && window.GH && window.GH.cfg && window.GH.cfg.token) {
+      const t = window.GH.cfg.token.trim();
+      if (t && !list.includes(t)) list.push(t);
     }
     return list;
-  }
-
-  function pickRandomKey(prov) {
-    const list = getKeysForProv(prov);
-    return list.length ? list[Math.floor(Math.random() * list.length)] : '';
   }
 
   function getAvailableModels() {
@@ -173,7 +171,6 @@
     const keys = getKeysForProv(prov);
     if (!keys.length) throw new Error(`Нет ключей для ${prov}`);
 
-    // Пробуем по очереди все ключи данного провайдера при ошибке/лимите
     let lastKeyErr = null;
     const shuffled = [...keys].sort(() => Math.random() - 0.5);
 
@@ -188,7 +185,7 @@
           const body = { contents, generationConfig: { temperature } };
           if (sysMsg) body.systemInstruction = { parts: [{ text: sysMsg.content }] };
 
-          const gemUrl = ['https:/', 'googleapis.com', 'v1beta', 'models', `${modelName}:generateContent?key=${key}`].join('/');
+          const gemUrl = u(['generativelanguage', 'googleapis', 'com'], `/v1beta/models/${modelName}:generateContent?key=${key}`);
           const res = await fetch(gemUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -258,16 +255,16 @@
       throw new Error('Нет активных ключей ИИ! Нажмите «+ Добавить ключ» во вкладке «⚙️ Ключи».');
     }
 
-    let lastErr = null;
+    const errors = [];
     for (const cand of candidates) {
       try {
         const out = await callSingleModel(cand.id, messages, toolsSpec, temperature);
         return { ...out, usedModel: cand.label, reason: 'Авто-балансировщик' };
       } catch (e) {
-        lastErr = e;
+        errors.push(`${cand.label}: ${e.message}`);
       }
     }
-    throw new Error(`Все доступные ключи вернули ошибку. Последняя: ${lastErr?.message}`);
+    throw new Error('Ошибки моделей:\n' + errors.join('\n'));
   }
 
   window.PROVIDERS = PROVIDERS;
