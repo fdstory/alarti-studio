@@ -202,7 +202,6 @@
 
     ST.busy = true;
     $('btnSend').disabled = true;
-    syncKeyPools();
 
     try {
       const ctx = await studioTools.buildSmartContext({
@@ -410,6 +409,7 @@
     if ($('cfgMistralKey')) $('cfgMistralKey').value = pools.mistral || '';
     if ($('cfgSambaKey')) $('cfgSambaKey').value = pools.samba || '';
     if ($('cfgGemKey')) $('cfgGemKey').value = pools.gem || '';
+    syncKeyPools();
 
     $('tabs').onclick = e => { const b = e.target.closest('.tab'); if (b) setView(b.dataset.v); };
     $('modeBox').onclick = e => { const b = e.target.closest('.m-btn'); if (b) setMode(b.dataset.m); };
@@ -454,15 +454,25 @@
         gem: $('cfgGemKey')?.value || ''
       }));
       syncKeyPools();
+      if (window.vaultLock) await window.vaultLock.saveEncryptedVault();
       await connectVault();
     };
 
-    // Экспорт и импорт ключей для быстрого переноса на телефон
     if ($('btnExportKeys')) {
       $('btnExportKeys').onclick = () => {
         const bundle = {
-          gh: GH.cfg,
-          pools: JSON.parse(localStorage.getItem('omni.keypools') || '{}')
+          gh: {
+            repo: $('cfgRepo').value.trim(),
+            token: $('cfgGhToken').value.trim(),
+            branch: $('cfgBranch').value.trim() || 'main'
+          },
+          pools: {
+            or: $('cfgOrKey')?.value || '',
+            groq: $('cfgGroqKey')?.value || '',
+            mistral: $('cfgMistralKey')?.value || '',
+            samba: $('cfgSambaKey')?.value || '',
+            gem: $('cfgGemKey')?.value || ''
+          }
         };
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }));
@@ -471,6 +481,7 @@
         toast('Файл omni-keys.json скачан!');
       };
     }
+
     if ($('btnImportKeys')) {
       $('btnImportKeys').onclick = () => $('fileKeysPick').click();
       $('fileKeysPick').onchange = async e => {
@@ -493,8 +504,9 @@
             if ($('cfgGemKey')) $('cfgGemKey').value = data.pools.gem || '';
           }
           syncKeyPools();
+          if (window.vaultLock) await window.vaultLock.saveEncryptedVault();
           await connectVault();
-          toast('Все 8 ключей загружены из файла!');
+          toast('Все 8 ключей загружены и зашифрованы!');
         } catch (err) { toast('Ошибка чтения файла ключей'); }
       };
     }
@@ -616,5 +628,5 @@
     }
   }
 
-  window.addEventListener('load', init);
+  window.addEventListener('omni-unlocked', init);
 })();
