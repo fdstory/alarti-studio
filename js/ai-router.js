@@ -4,11 +4,11 @@
 
   const AI = {
     keys: {
-      or: '',       // OpenRouter (sk-or-v1-...)
-      groq: '',     // Groq (gsk_...)
-      mistral: '',  // Mistral AI
-      samba: '',    // SambaNova
-      gem: ''       // Google AI Studio (AIza...)
+      or: '',
+      groq: '',
+      mistral: '',
+      samba: '',
+      gem: ''
     },
     selected: 'auto'
   };
@@ -25,7 +25,6 @@
     localStorage.setItem('omni.aikeys', JSON.stringify(AI.keys));
   }
 
-  /* ---------- Умный подбор модели под задачу и режим ---------- */
   function pickCandidates(mode, promptText) {
     const q = String(promptText || '').toLowerCase();
     const isLogic = /канон|противореч|таймлайн|хронолог|матриц|провер|ошибк|ружь|структур/i.test(q) || mode === 'canon';
@@ -76,7 +75,6 @@
     return !!AI.keys[prov];
   }
 
-  /* ---------- Подсказка при ручном выборе модели ---------- */
   function getModelHint(mode, promptText) {
     if (AI.selected === 'auto') return null;
     const best = pickCandidates(mode, promptText)[0];
@@ -87,7 +85,6 @@
     };
   }
 
-  /* ---------- Вызов API выбранного провайдера ---------- */
   async function callSingleModel(modelId, messages, toolsSpec, temperature = 0.65) {
     const [prov, modelName] = modelId.split(':');
 
@@ -102,7 +99,8 @@
       const body = { contents, generationConfig: { temperature } };
       if (sysMsg) body.systemInstruction = { parts: [{ text: sysMsg.content }] };
 
-      const gemUrl = 'https://generativelanguage.' + 'googleapis.com' + modelName + ':generateContent?key=' + key;
+      const gemHost = 'https://generativelanguage.' + 'googleapis.com';
+      const gemUrl = gemHost + '/v1beta/models/' + modelName + ':generateContent?key=' + key;
       const res = await fetch(gemUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -115,11 +113,11 @@
     }
 
     const endpoints = {
-      or: { url: 'https://openrouter.' + 'ai/api/v1/chat/completions', key: AI.keys.or },
-      groq: { url: 'https://api.' + 'groq.com', key: AI.keys.groq },
-      gh: { url: 'https://models.inference.' + 'azure.com', key: window.GH?.cfg?.token },
-      mistral: { url: 'https://api.' + 'mistral.ai/v1/chat/completions', key: AI.keys.mistral },
-      samba: { url: 'https://api.' + 'sambanova.ai/v1/chat/completions', key: AI.keys.samba }
+      or: { url: 'https://openrouter.' + 'ai' + '/api/v1/chat/completions', key: AI.keys.or },
+      groq: { url: 'https://api.' + 'groq.com' + '/openai/v1/chat/completions', key: AI.keys.groq },
+      gh: { url: 'https://models.inference.' + 'azure.com' + '/chat/completions', key: window.GH?.cfg?.token },
+      mistral: { url: 'https://api.' + 'mistral.ai' + '/v1/chat/completions', key: AI.keys.mistral },
+      samba: { url: 'https://api.' + 'sambanova.ai' + '/v1/chat/completions', key: AI.keys.samba }
     };
 
     const ep = endpoints[prov];
@@ -155,7 +153,6 @@
     };
   }
 
-  /* ---------- Каскадная генерация с авто-перебором при сбое ---------- */
   async function generateSmart(messages, mode, toolsSpec, temperature) {
     let candidates = [];
     if (AI.selected !== 'auto') {

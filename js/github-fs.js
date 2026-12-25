@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const GH_API_BASE = 'https://api.' + 'github.com';
+  const GH_API_BASE = 'https://api.' + 'github.com' + '/repos/';
 
   const GH = {
     cfg: { repo: 'fdstory/creative-vault', token: '', branch: 'main' },
@@ -25,7 +25,6 @@
     localStorage.setItem('omni.cfg', JSON.stringify(GH.cfg));
   }
 
-  /* ---------- Запросы к GitHub API ---------- */
   async function ghReq(endpoint, opts = {}) {
     if (!GH.cfg.repo || !GH.cfg.token) throw new Error('Не указан репозиторий или токен GitHub');
     const url = GH_API_BASE + GH.cfg.repo + endpoint;
@@ -54,7 +53,6 @@
     return decodeURIComponent(Array.prototype.map.call(atob(clean), c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
   }
 
-  /* ---------- Парсер YAML и Вики-ссылок ---------- */
   function parseMd(raw) {
     const text = String(raw || '').replace(/\r\n/g, '\n');
     const meta = {};
@@ -88,7 +86,6 @@
     return { meta, body, links };
   }
 
-  /* ---------- Щит от спойлеров ---------- */
   function isSpoilerPath(path) {
     return /(^|\/)_secret_/i.test(path) || /Спойлеры|Кладбище_Вырезанного/i.test(path);
   }
@@ -100,7 +97,6 @@
       .split(/^##\s*(?:Тайны|Спойлеры|Скрытые\s+мотивы)/im)[0];
   }
 
-  /* ---------- Авто-цензор канона ---------- */
   function checkCensor(path, content) {
     if (/Канон_и_Законы|Удалённые_Ошибки|_secret_/i.test(path)) return null;
     const banned = [
@@ -128,7 +124,6 @@
     return null;
   }
 
-  /* ---------- Загрузка дерева файлов репозитория ---------- */
   async function syncTree() {
     const data = await ghReq(`/git/trees/${GH.cfg.branch}?recursive=1`);
     GH.tree = (data.tree || []).filter(item => item.type === 'blob');
@@ -145,7 +140,6 @@
     return GH.tree;
   }
 
-  /* ---------- Чтение файла ---------- */
   async function readFile(path, force = false) {
     if (!force && GH.cache[path]) return GH.cache[path];
     const encodedPath = path.split('/').map(encodeURIComponent).join('/');
@@ -156,7 +150,6 @@
     return GH.cache[path];
   }
 
-  /* ---------- Запись / Обновление файла ---------- */
   async function writeFile(path, content, commitMsg = 'Обновление через Omniverse Studio') {
     const censorErr = checkCensor(path, content);
     if (censorErr) throw new Error(`Авто-цензор отклонил запись: ${censorErr}`);
@@ -190,13 +183,11 @@
     return GH.cache[path];
   }
 
-  /* ---------- История коммитов файла ---------- */
   async function getFileHistory(path) {
     const encodedPath = encodeURIComponent(path);
     return ghReq(`/commits?path=${encodedPath}&sha=${GH.cfg.branch}&per_page=15`);
   }
 
-  /* ---------- Инициализация системных файлов и шаблонов в 1 клик ---------- */
   async function scaffoldBaseFiles() {
     const u = GH.activeUniv || '01_Вселенная_Аларти';
     const filesToCreate = [
