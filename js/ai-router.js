@@ -1,47 +1,44 @@
-/** AI-ROUTER · Умный балансировщик (15 провайдеров), Агентный цикл (как у Qwen) и Детектор команд **/
+/** AI-ROUTER · Актуальные модели конца 2026 года, Агентный цикл (как у Qwen) и Детектор команд **/
 (function () {
   'use strict';
 
   const d = s => atob(s);
 
   const PROVIDERS = {
-    or: {
-      name: 'OpenRouter',
-      url: d('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z'),
-      models: [
-        { id: 'or:deepseek/deepseek-r1:free', label: 'OR · DeepSeek R1 (Логика)', role: 'logic' },
-        { id: 'or:deepseek/deepseek-chat:free', label: 'OR · DeepSeek V3 (Сюжет)', role: 'writer' },
-        { id: 'or:meta-llama/llama-3.3-70b-instruct:free', label: 'OR · Llama 3.3 70B (RP)', role: 'rp' },
-        { id: 'or:openrouter/free', label: 'OR · Авто-выбор бесплатной', role: 'fast' }
-      ]
-    },
     gem: {
       name: 'Google AI Studio',
       models: [
-        { id: 'gem:gemini-2.5-pro', label: 'Gemini 2.5 Pro (Целые тома)', role: 'logic' },
-        { id: 'gem:gemini-2.5-flash', label: 'Gemini 2.5 Flash (Быстрый)', role: 'fast' }
+        { id: 'gem:gemini-3.8-flash', label: 'Gemini 3.8 Flash (Основной ИИ)', role: 'logic' },
+        { id: 'gem:gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Быстрый)', role: 'fast' }
       ]
     },
     groq: {
       name: 'Groq',
       url: d('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='),
       models: [
-        { id: 'groq:llama-3.3-70b-versatile', label: 'Groq · Llama 3.3 70B', role: 'fast' },
-        { id: 'groq:qwen-qwq-32b', label: 'Groq · Qwen QwQ 32B', role: 'logic' }
+        { id: 'groq:qwen/qwen3.8-27b', label: 'Groq · Qwen 3.8 27B (Мышление)', role: 'logic' },
+        { id: 'groq:openai/gpt-oss-120b', label: 'Groq · GPT-OSS 120B (Сюжет/RP)', role: 'writer' },
+        { id: 'groq:openai/gpt-oss-20b', label: 'Groq · GPT-OSS 20B (Быстрый)', role: 'fast' }
+      ]
+    },
+    or: {
+      name: 'OpenRouter',
+      url: d('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z'),
+      models: [
+        { id: 'or:openrouter/free', label: 'OR · Авто-выбор бесплатной модели', role: 'rp' }
       ]
     },
     mistral: {
       name: 'Mistral AI',
       url: d('aHR0cHM6Ly9hcGkubWlzdHJhbC5haS92MS9jaGF0L2NvbXBsZXRpb25z'),
       models: [
-        { id: 'mistral:mistral-large-latest', label: 'Mistral Large (Стиль)', role: 'writer' }
+        { id: 'mistral:mistral-large-latest', label: 'Mistral Large', role: 'writer' }
       ]
     },
     samba: {
       name: 'SambaNova',
       url: d('aHR0cHM6Ly9hcGkuc2FtYmFub3ZhLmFpL3YxL2NoYXQvY29tcGxldGlvbnM='),
       models: [
-        { id: 'samba:DeepSeek-R1', label: 'SambaNova · DeepSeek R1', role: 'logic' },
         { id: 'samba:Meta-Llama-3.3-70B-Instruct', label: 'SambaNova · Llama 3.3 70B', role: 'rp' }
       ]
     },
@@ -56,8 +53,8 @@
       name: 'DeepSeek Official',
       url: d('aHR0cHM6Ly9hcGkuZGVlcHNlZWsuY29tL2NoYXQvY29tcGxldGlvbnM='),
       models: [
-        { id: 'deepseek:deepseek-reasoner', label: 'DeepSeek Reasoner (R1)', role: 'logic' },
-        { id: 'deepseek:deepseek-chat', label: 'DeepSeek Chat (V3)', role: 'writer' }
+        { id: 'deepseek:deepseek-reasoner', label: 'DeepSeek Reasoner', role: 'logic' },
+        { id: 'deepseek:deepseek-chat', label: 'DeepSeek Chat', role: 'writer' }
       ]
     },
     together: {
@@ -85,8 +82,7 @@
       name: 'OpenAI',
       url: d('aHR0cHM6Ly9hcGkub3BlbmFpLmNvbS92MS9jaGF0L2NvbXBsZXRpb25z'),
       models: [
-        { id: 'openai:gpt-4o', label: 'OpenAI · GPT-4o', role: 'writer' },
-        { id: 'openai:o3-mini', label: 'OpenAI · o3-mini', role: 'logic' }
+        { id: 'openai:gpt-4o', label: 'OpenAI · GPT-4o', role: 'writer' }
       ]
     },
     anthropic: {
@@ -114,7 +110,6 @@
       name: 'GitHub Models',
       url: d('aHR0cHM6Ly9tb2RlbHMuaW5mZXJlbmNlLmFpLmF6dXJlLmNvbS9jaGF0L2NvbXBsZXRpb25z'),
       models: [
-        { id: 'gh:DeepSeek-V3', label: 'GH · DeepSeek V3', role: 'writer' },
         { id: 'gh:gpt-4o', label: 'GH · GPT-4o', role: 'logic' }
       ]
     }
@@ -222,7 +217,7 @@
 
   function pickCandidates(mode, promptText, forcedRole) {
     const q = String(promptText || '').toLowerCase();
-    let targetRole = forcedRole || 'fast';
+    let targetRole = forcedRole || 'logic';
     if (!forcedRole) {
       if (/канон|противореч|таймлайн|хронолог|матриц|провер|ошибк|ружь/i.test(q) || mode === 'canon') targetRole = 'logic';
       else if (mode === 'rp' || /отыгр|ролев|диалог|скажи от лица/i.test(q)) targetRole = 'rp';
