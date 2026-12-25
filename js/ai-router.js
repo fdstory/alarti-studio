@@ -1,4 +1,4 @@
-/** AI-ROUTER · Универсальный балансировщик для 15 провайдеров ИИ (Base64-защита всех ссылок) **/
+/** AI-ROUTER · Умный балансировщик (15 провайдеров), Агентный цикл (как у Qwen) и Детектор команд **/
 (function () {
   'use strict';
 
@@ -120,6 +120,82 @@
     }
   };
 
+  /* ---------- Умный детектор авторских команд ---------- */
+  const SMART_COMMANDS = [
+    {
+      id: 'approve',
+      badge: '✅ Команда: УТВЕРЖДАЕМ В КАНОН',
+      re: /утвержда|в\s*канон|записыва|фиксиру|одобря|сохраняй\s*в\s*баз|принято\s*в\s*работу/i,
+      forceTools: true,
+      role: 'logic',
+      directive: 'КОМАНДА АВТОРА «УТВЕРЖДАЕМ»: Немедленно, без лишних вопросов и переспросов, зафиксируй все утверждённые в диалоге решения, правки лора, анкеты или сцены в соответствующие файлы репозитория на GitHub с помощью инструментов write_file / replace_in_file и запиши краткий итог в Память Архива через remember_fact.'
+    },
+    {
+      id: 'inbox',
+      badge: '📥 Команда: РАЗБОР ВХОДЯЩИХ',
+      re: /разбери\s*(входящ|inbox|архив|базу)|разгрузи\s*(inbox|чат|папк)|сортируй\s*базу/i,
+      forceTools: true,
+      role: 'logic',
+      directive: 'КОМАНДА «РАЗБОР ВХОДЯЩИХ»: Найди через search_vault все файлы в 00_Издательство_и_Межмирье/00_Inbox_Входящие/, прочитай их через read_file и разложи по структуре активной Вселенной: персонажей — в 03_Персонажи_и_Варианты/ (с home_world), законы — в 00_Ядро_и_Память/Канон_и_Законы.md, сырые сцены — в 07_Мастерская_Набросков/, а выжимку решений — в remember_fact.'
+    },
+    {
+      id: 'sketch',
+      badge: '📝 Команда: В НАБРОСКИ',
+      re: /в\s*наброск|в\s*черновик|накидай\s*сцен|поэпизодник|what[\s-]*if|альтернативн\w*\s*ветк/i,
+      forceTools: true,
+      role: 'writer',
+      directive: 'КОМАНДА «В НАБРОСКИ»: Создай или сохрани этот набросок/поэпизодник/сцену в папку 07_Мастерская_Набросков/ (выбери нужную подпапку 01..03) с помощью инструмента write_file.'
+    },
+    {
+      id: 'promote',
+      badge: '🚀 Команда: В ЧИСТОВИК КНИГИ',
+      re: /в\s*чистовик|перенеси\s*в\s*книг|оформи\s*глав|повышай\s*до\s*глав/i,
+      forceTools: true,
+      role: 'writer',
+      directive: 'КОМАНДА «В ЧИСТОВИК»: Оформи текст как полноценную главу книги (с YAML-шапкой status: чистовик) и запиши её в папку активной книги в 08_Книги_и_Рукописи/ через write_file.'
+    },
+    {
+      id: 'new_char',
+      badge: '👤 Команда: СОЗДАНИЕ ДОСЬЕ ГЕРОЯ',
+      re: /нов\w*\s*геро|создай\s*(персонаж|досье|анкет)|заведи\s*карточк/i,
+      forceTools: true,
+      role: 'logic',
+      directive: 'КОМАНДА «НОВЫЙ ГЕРОЙ»: Создай полную папку персонажа в 03_Персонажи_и_Варианты/Имя_Героя/ с тремя файлами через write_file: _index.md (с указанием home_world), Речевой_Портрет_RP.md и _secret_Тайны_и_Спойлеры.md.'
+    },
+    {
+      id: 'gun',
+      badge: '🔫 Команда: РУЖЬЁ ЧЕХОВА',
+      re: /заряди\s*ружь|добавь\s*ружь|ружь\w*\s*выстрелил|загадк\w*\s*книг/i,
+      forceTools: true,
+      role: 'logic',
+      directive: 'КОМАНДА «РУЖЬЁ ЧЕХОВА»: Создай или обнови карточку загадки в папке Ружья_Чехова/01_Заряженные/ (или перенеси в 02_Выстрелившие/, если тайна раскрыта) активной книги через write_file.'
+    },
+    {
+      id: 'audit',
+      badge: '🩺 Команда: АУДИТ КАНОНА',
+      re: /проверь\s*(канон|противореч|цензор|ошибк|связ)|аудит|найди\s*нестыковк/i,
+      forceTools: true,
+      role: 'logic',
+      directive: 'КОМАНДА «АУДИТ КАНОНА»: Внимательно проверь тексты на соответствие Канон_и_Законы.md, хронологии и отсутствию запрещённых имён. Прочитай нужные файлы через read_file и выдай чёткий отчёт.'
+    },
+    {
+      id: 'rp_start',
+      badge: '🎭 Команда: РОЛЕВОЙ ОТЫГРЫШ',
+      re: /отыгра|войди\s*в\s*роль|от\s*лица\s+|ответь\s*как\s+|ролев\w*\s*сцен/i,
+      forceMode: 'rp',
+      role: 'rp',
+      directive: 'КОМАНДА «РОЛЕВОЙ ОТЫГРЫШ»: Переключись в живой художественный отыгрыш персонажа от первого или третьего лица, строго соблюдая его Речевой портрет и изоляцию знаний его Основного мира.'
+    }
+  ];
+
+  function detectCommand(text) {
+    const q = String(text || '');
+    for (const cmd of SMART_COMMANDS) {
+      if (cmd.re.test(q)) return cmd;
+    }
+    return null;
+  }
+
   const AI = {
     pool: [],
     selected: 'auto'
@@ -144,12 +220,14 @@
     return out;
   }
 
-  function pickCandidates(mode, promptText) {
+  function pickCandidates(mode, promptText, forcedRole) {
     const q = String(promptText || '').toLowerCase();
-    let targetRole = 'fast';
-    if (/канон|противореч|таймлайн|хронолог|матриц|провер|ошибк|ружь/i.test(q) || mode === 'canon') targetRole = 'logic';
-    else if (mode === 'rp' || /отыгр|ролев|диалог|скажи от лица/i.test(q)) targetRole = 'rp';
-    else if (mode === 'writer' || /глав|сцен|напиши текст|опиши бой/i.test(q)) targetRole = 'writer';
+    let targetRole = forcedRole || 'fast';
+    if (!forcedRole) {
+      if (/канон|противореч|таймлайн|хронолог|матриц|провер|ошибк|ружь/i.test(q) || mode === 'canon') targetRole = 'logic';
+      else if (mode === 'rp' || /отыгр|ролев|диалог|скажи от лица/i.test(q)) targetRole = 'rp';
+      else if (mode === 'writer' || /глав|сцен|напиши текст|опиши бой/i.test(q)) targetRole = 'writer';
+    }
 
     const avail = getAvailableModels();
     const primary = avail.filter(m => m.role === targetRole);
@@ -157,11 +235,15 @@
     return [...primary, ...rest];
   }
 
-  function getModelHint(mode, promptText) {
-    if (AI.selected === 'auto') return null;
-    const best = pickCandidates(mode, promptText)[0];
-    if (!best || best.id === AI.selected) return null;
-    return { targetId: best.id, text: `💡 Для этой задачи лучше подойдёт ${best.label}` };
+  function parseThinking(rawText) {
+    let text = String(rawText || '');
+    let thought = '';
+    const m = text.match(/<think>([\s\S]*?)<\/think>/i);
+    if (m) {
+      thought = m[1].trim();
+      text = text.replace(m[0], '').trim();
+    }
+    return { text, thought };
   }
 
   async function callSingleModel(modelId, messages, toolsSpec, temperature = 0.65) {
@@ -180,7 +262,7 @@
           const sysMsg = messages.find(m => m.role === 'system');
           const contents = messages.filter(m => m.role !== 'system').map(m => ({
             role: m.role === 'assistant' ? 'model' : 'user',
-            parts: [{ text: m.content }]
+            parts: [{ text: typeof m.content === 'string' ? m.content : JSON.stringify(m.content) }]
           }));
           const body = { contents, generationConfig: { temperature } };
           if (sysMsg) body.systemInstruction = { parts: [{ text: sysMsg.content }] };
@@ -194,12 +276,14 @@
           });
           const data = await res.json();
           if (!res.ok) throw new Error(data.error?.message || `Gemini HTTP ${res.status}`);
-          return { text: data.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || '', toolCalls: [] };
+          const rawOut = data.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || '';
+          const parsed = parseThinking(rawOut);
+          return { text: parsed.text, thought: parsed.thought, toolCalls: [], rawMsg: { role: 'assistant', content: parsed.text } };
         }
 
         if (prov === 'anthropic') {
           const sysMsg = messages.find(m => m.role === 'system');
-          const msgs = messages.filter(m => m.role !== 'system').map(m => ({ role: m.role, content: m.content }));
+          const msgs = messages.filter(m => m.role !== 'system').map(m => ({ role: m.role, content: String(m.content || '') }));
           const res = await fetch(PROVIDERS.anthropic.url, {
             method: 'POST',
             headers: {
@@ -212,7 +296,9 @@
           });
           const data = await res.json();
           if (!res.ok) throw new Error(data.error?.message || `Anthropic HTTP ${res.status}`);
-          return { text: data.content?.map(c => c.text).join('') || '', toolCalls: [] };
+          const rawOut = data.content?.map(c => c.text).join('') || '';
+          const parsed = parseThinking(rawOut);
+          return { text: parsed.text, thought: parsed.thought, toolCalls: [], rawMsg: { role: 'assistant', content: parsed.text } };
         }
 
         const epUrl = PROVIDERS[prov]?.url;
@@ -235,7 +321,14 @@
         if (!res.ok) throw new Error(data.error?.message || `${prov} HTTP ${res.status}`);
 
         const msg = data.choices?.[0]?.message || {};
-        return { text: msg.content || '', toolCalls: msg.tool_calls || [] };
+        const parsed = parseThinking(msg.content || '');
+        const reasoning = msg.reasoning_content || parsed.thought;
+        return {
+          text: parsed.text,
+          thought: reasoning,
+          toolCalls: msg.tool_calls || [],
+          rawMsg: msg
+        };
       } catch (err) {
         lastKeyErr = err;
       }
@@ -243,12 +336,22 @@
     throw lastKeyErr || new Error(`Ошибка провайдера ${prov}`);
   }
 
-  async function generateSmart(messages, mode, toolsSpec, temperature) {
+  /* ---------- Многошаговый агентный цикл с визуализацией шагов как у Qwen ---------- */
+  async function generateAgentic(messages, mode, toolsSpec, temperature, onStep) {
+    const lastUserText = messages[messages.length - 1]?.content || '';
+    const cmd = detectCommand(lastUserText);
+    const activeTools = (cmd?.forceTools || mode === 'canon' || mode === 'draft') ? toolsSpec : [];
+
+    if (cmd) {
+      if (onStep) onStep({ type: 'cmd', text: cmd.badge });
+      messages[0].content += `\n\n=== АКТИВНАЯ ДИРЕКТИВА ===\n${cmd.directive}`;
+    }
+
     let candidates = [];
     if (AI.selected !== 'auto') {
       candidates.push({ id: AI.selected, label: AI.selected });
     }
-    pickCandidates(mode, messages[messages.length - 1]?.content || '').forEach(c => {
+    pickCandidates(cmd?.forceMode || mode, lastUserText, cmd?.role).forEach(c => {
       if (!candidates.some(x => x.id === c.id)) candidates.push(c);
     });
 
@@ -256,19 +359,74 @@
       throw new Error('Нет активных ключей ИИ! Нажмите «+ Добавить ключ» во вкладке «⚙️ Ключи».');
     }
 
+    let chosenCand = null;
+    let firstOut = null;
     const errors = [];
+
     for (const cand of candidates) {
       try {
-        const out = await callSingleModel(cand.id, messages, toolsSpec, temperature);
-        return { ...out, usedModel: cand.label, reason: 'Авто-балансировщик' };
+        if (onStep) onStep({ type: 'status', text: `Подключаю модель ${cand.label}…` });
+        firstOut = await callSingleModel(cand.id, messages, activeTools, temperature);
+        chosenCand = cand;
+        break;
       } catch (e) {
         errors.push(`${cand.label}: ${e.message}`);
       }
     }
-    throw new Error('Ошибки моделей:\n' + errors.join('\n'));
+
+    if (!firstOut || !chosenCand) {
+      throw new Error('Ошибки моделей:\n' + errors.join('\n'));
+    }
+
+    let currentOut = firstOut;
+    const loopMsgs = [...messages];
+    let stepCount = 0;
+
+    while (currentOut.toolCalls && currentOut.toolCalls.length && stepCount < 6) {
+      stepCount++;
+      if (currentOut.thought && onStep) {
+        onStep({ type: 'think', text: currentOut.thought });
+      }
+      loopMsgs.push(currentOut.rawMsg);
+
+      for (const tc of currentOut.toolCalls) {
+        const fnName = tc.function.name;
+        const fnArgs = JSON.parse(tc.function.arguments || '{}');
+        if (onStep) onStep({ type: 'tool_start', name: fnName, args: fnArgs });
+
+        let toolResult = '';
+        try {
+          toolResult = await studioTools.executeTool(fnName, fnArgs);
+        } catch (err) {
+          toolResult = `Ошибка выполнения: ${err.message}`;
+        }
+
+        if (onStep) onStep({ type: 'tool_done', name: fnName, result: toolResult });
+        loopMsgs.push({
+          role: 'tool',
+          tool_call_id: tc.id,
+          name: fnName,
+          content: String(toolResult)
+        });
+      }
+
+      if (onStep) onStep({ type: 'status', text: `Анализирую результаты шага ${stepCount}…` });
+      currentOut = await callSingleModel(chosenCand.id, loopMsgs, activeTools, temperature);
+    }
+
+    if (currentOut.thought && onStep) {
+      onStep({ type: 'think', text: currentOut.thought });
+    }
+
+    return {
+      text: currentOut.text || 'Готово.',
+      usedModel: chosenCand.label,
+      cmdBadge: cmd?.badge || null,
+      didWrite: stepCount > 0
+    };
   }
 
   window.PROVIDERS = PROVIDERS;
   window.AI = AI;
-  window.aiRouter = { generateSmart, getModelHint, getAvailableModels };
+  window.aiRouter = { generateAgentic, detectCommand, getAvailableModels };
 })();

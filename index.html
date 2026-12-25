@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Omniverse Studio</title>
+<title>Omniverse Studio Pro</title>
 <link rel="stylesheet" href="css/studio.css">
 </head>
 <body>
@@ -13,7 +13,7 @@
       <div class="logo-mark">Ω</div>
       <div>
         <div class="logo-name">Omniverse Studio</div>
-        <div class="logo-sub">Мультивселенная &amp; Книги</div>
+        <div class="logo-sub">Мультивселенная &amp; ИИ</div>
       </div>
     </div>
 
@@ -25,10 +25,10 @@
     <button class="newchat" id="btnNewChat">+ Новый диалог / Сцена</button>
 
     <div class="mode-box" id="modeBox">
-      <button class="m-btn on" data-m="canon">🕵️ Архивариус</button>
-      <button class="m-btn" data-m="rp">🎭 Ролевая RP</button>
-      <button class="m-btn" data-m="writer">✍️ Писатель</button>
-      <button class="m-btn" data-m="draft">💡 Наброски</button>
+      <button class="m-btn on" data-m="canon" title="Проверка канона, правка и разбор файлов">🕵️ Архивариус</button>
+      <button class="m-btn" data-m="rp" title="Ролевой отыгрыш от лица персонажа">🎭 Ролевая RP</button>
+      <button class="m-btn" data-m="writer" title="Написание глав и сцен книги">✍️ Писатель</button>
+      <button class="m-btn" data-m="draft" title="Быстрые наброски и поэпизодники">💡 Наброски</button>
     </div>
 
     <div class="rp-box" id="ctxPanel">
@@ -38,20 +38,20 @@
       <select id="selChar"><option value="">— Без героя —</option></select>
       <label>Активная Книга:</label>
       <select id="selBook"><option value="">— Без книги —</option></select>
-      <div class="shield-row" id="shieldToggle">
+      <div class="shield-row" id="shieldToggle" title="Скрывает _secret_ файлы и ||спойлеры|| от ИИ">
         <span class="sw on" id="shieldSw"></span>
         <span id="shieldTxt">🙈 Щит спойлеров: ВКЛ</span>
       </div>
     </div>
 
-    <div class="chats-hdr">История</div>
+    <div class="chats-hdr">История сессий</div>
     <div class="chats" id="chatList"></div>
 
     <div class="side-foot">
       <span class="dot" id="ghDot"></span>
       <span id="ghStat" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Не подключено</span>
-      <button class="iconbtn" id="btnTheme" title="Сменить тему">◑</button>
-      <button class="iconbtn" id="btnInspector" title="Память ИИ">🧠</button>
+      <button class="iconbtn" id="btnTheme" title="Сменить тему (Тёмная / Светлая / Сепия)">◑</button>
+      <button class="iconbtn" id="btnInspector" title="Инспектор памяти ИИ">🧠</button>
     </div>
   </aside>
 
@@ -68,26 +68,30 @@
         <button class="tab" data-v="settings">⚙️ Ключи</button>
       </div>
       <span class="sp"></span>
-      <select class="ai-sel" id="modelSelect">
-        <option value="auto">🧠 Авто-подбор (Все ключи)</option>
+      <select class="ai-sel" id="modelSelect" title="Выбор нейросети или Авто-балансировщик">
+        <option value="auto">🧠 Авто-подбор ИИ</option>
       </select>
-      <button class="iconbtn" id="btnSync" title="Обновить базу">🔄</button>
-      <button class="iconbtn" id="btnLock" title="Заблокировать паролем">🔒</button>
+      <button class="iconbtn" id="btnSync" title="Обновить базу с GitHub">🔄</button>
+      <button class="iconbtn" id="btnLock" title="Заблокировать студию паролем">🔒</button>
     </div>
 
     <div class="content">
+      <!-- 1. СТУДИЯ ИИ -->
       <div class="view on" id="v-chat">
         <div class="chat-scroll" id="chatScroll"><div class="chat-inner" id="chatInner"></div></div>
-        <div class="hint-bar" id="hintBar"></div>
+        <div class="ctx-pills" id="ctxPills"></div>
         <div class="input-wrap"><div class="input-box">
-          <textarea id="chatInput" rows="1" placeholder="Напишите задачу: изменить канон, отыграть сцену, написать главу…"></textarea>
-          <button class="send" id="btnSend">↑</button>
+          <textarea id="chatInput" rows="1" placeholder="Напишите задачу или команду («Утверждаем», «В наброски», «Отыграй», «Проверь канон»)…"></textarea>
+          <span class="input-meta" id="inputCounter">0 сл.</span>
+          <button class="send" id="btnSend" title="Отправить (Enter)">↑</button>
         </div></div>
       </div>
 
+      <!-- 2. МАСТЕРСКАЯ НАБРОСКОВ -->
       <div class="view" id="v-sketch"><div class="scroll-area"><div class="container">
         <div class="hero-card">
           <h2>📝 Мастерская Набросков</h2>
+          <p>Черновики сцен, поэпизодники и ветки «What-If». Любой файл можно открыть или отправить в книгу.</p>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
             <select id="skType" class="field" style="width:auto;margin:0">
               <option value="01_Поэпизодники_и_Скелеты">01 · Поэпизодник</option>
@@ -102,25 +106,28 @@
         <div class="grid" id="sketchGrid"></div>
       </div></div></div>
 
+      <!-- 3. ПЕРСОНАЖИ -->
       <div class="view" id="v-cards"><div class="scroll-area"><div class="container">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-          <h2 style="flex:1">📇 Персонажи</h2>
+          <h2 style="flex:1">📇 Персонажи и Основной мир</h2>
           <button class="btn p" id="btnCreateChar">+ Новый герой</button>
         </div>
         <div class="grid" id="cardsGrid"></div>
       </div></div></div>
 
+      <!-- 4. ФАЙЛЫ И РЕДАКТОР -->
       <div class="view" id="v-files"><div class="split">
         <div class="f-side">
           <div style="padding:8px;display:flex;gap:4px">
-            <input id="fSearch" class="field" style="margin:0" placeholder="Поиск…">
-            <button class="btn p" id="btnAddFile">+</button>
+            <input id="fSearch" class="field" style="margin:0" placeholder="Поиск (Ctrl+K)…">
+            <button class="btn p" id="btnAddFile" title="Создать файл">+</button>
           </div>
           <div class="f-tree" id="fTree"></div>
         </div>
-        <div class="f-main" id="fMain"><div class="empty-msg">Выберите файл слева</div></div>
+        <div class="f-main" id="fMain"><div class="empty-msg">Выберите файл слева для чтения, правки (Ctrl+S) или истории версий</div></div>
       </div></div>
 
+      <!-- 5. ИМПОРТ ЧАТОВ -->
       <div class="view" id="v-import"><div class="scroll-area"><div class="container">
         <div class="hero-card"><h2>📥 Разгрузчик внешних чатов</h2><p>Вставьте диалог — ИИ сохранит решения в память, а сцены в наброски.</p></div>
         <textarea id="importText" class="field" style="min-height:220px;font-family:var(--mono)" placeholder="Вставьте диалог…"></textarea>
@@ -131,6 +138,7 @@
         <pre id="importLog" style="display:none;margin-top:14px;background:var(--bg3);border:1px solid var(--accent);padding:14px;border-radius:10px;white-space:pre-wrap;font:12px var(--mono)"></pre>
       </div></div></div>
 
+      <!-- 6. КНИГИ И ДИАГНОСТИКА -->
       <div class="view" id="v-books"><div class="scroll-area"><div class="container">
         <h2 style="margin-bottom:14px">📚 Компилятор Книг и Проверка Канона</h2>
         <div class="grid" style="margin-bottom:16px">
@@ -152,6 +160,7 @@
         <pre id="diagOut" style="display:none;background:var(--bg3);border:1px solid var(--line);padding:16px;border-radius:12px;font:12px var(--mono);white-space:pre-wrap"></pre>
       </div></div></div>
 
+      <!-- 7. КЛЮЧИ -->
       <div class="view" id="v-settings"><div class="scroll-area"><div class="container">
         <h2 style="margin-bottom:14px">⚙️ Хранилище GitHub и Менеджер Ключей ИИ</h2>
         <div class="grid">
