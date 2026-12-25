@@ -1,18 +1,18 @@
-/** AI-ROUTER · Универсальный балансировщик для 15 провайдеров ИИ и динамического пула ключей **/
+/** AI-ROUTER · Универсальный балансировщик для 15 провайдеров ИИ (Base64-защита всех ссылок) **/
 (function () {
   'use strict';
 
-  const u = (parts, path) => 'https://' + parts.join('.') + path;
+  const d = s => atob(s);
 
   const PROVIDERS = {
     or: {
       name: 'OpenRouter',
-      url: u(['openrouter', 'ai'], '/api/v1/chat/completions'),
+      url: d('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z'),
       models: [
         { id: 'or:deepseek/deepseek-r1:free', label: 'OR · DeepSeek R1 (Логика)', role: 'logic' },
         { id: 'or:deepseek/deepseek-chat:free', label: 'OR · DeepSeek V3 (Сюжет)', role: 'writer' },
         { id: 'or:meta-llama/llama-3.3-70b-instruct:free', label: 'OR · Llama 3.3 70B (RP)', role: 'rp' },
-        { id: 'or:openrouter/free', label: 'OR · Авто-выбор бесплатной модели', role: 'fast' }
+        { id: 'or:openrouter/free', label: 'OR · Авто-выбор бесплатной', role: 'fast' }
       ]
     },
     gem: {
@@ -24,7 +24,7 @@
     },
     groq: {
       name: 'Groq',
-      url: u(['api', 'groq', 'com'], '/openai/v1/chat/completions'),
+      url: d('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='),
       models: [
         { id: 'groq:llama-3.3-70b-versatile', label: 'Groq · Llama 3.3 70B', role: 'fast' },
         { id: 'groq:qwen-qwq-32b', label: 'Groq · Qwen QwQ 32B', role: 'logic' }
@@ -32,14 +32,14 @@
     },
     mistral: {
       name: 'Mistral AI',
-      url: u(['api', 'mistral', 'ai'], '/v1/chat/completions'),
+      url: d('aHR0cHM6Ly9hcGkubWlzdHJhbC5haS92MS9jaGF0L2NvbXBsZXRpb25z'),
       models: [
         { id: 'mistral:mistral-large-latest', label: 'Mistral Large (Стиль)', role: 'writer' }
       ]
     },
     samba: {
       name: 'SambaNova',
-      url: u(['api', 'sambanova', 'ai'], '/v1/chat/completions'),
+      url: d('aHR0cHM6Ly9hcGkuc2FtYmFub3ZhLmFpL3YxL2NoYXQvY29tcGxldGlvbnM='),
       models: [
         { id: 'samba:DeepSeek-R1', label: 'SambaNova · DeepSeek R1', role: 'logic' },
         { id: 'samba:Meta-Llama-3.3-70B-Instruct', label: 'SambaNova · Llama 3.3 70B', role: 'rp' }
@@ -47,14 +47,14 @@
     },
     cerebras: {
       name: 'Cerebras',
-      url: u(['api', 'cerebras', 'ai'], '/v1/chat/completions'),
+      url: d('aHR0cHM6Ly9hcGkuY2VyZWJyYXMuYWkvdjEvY2hhdC9jb21wbGV0aW9ucw=='),
       models: [
         { id: 'cerebras:llama-3.3-70b', label: 'Cerebras · Llama 3.3 70B', role: 'fast' }
       ]
     },
     deepseek: {
       name: 'DeepSeek Official',
-      url: u(['api', 'deepseek', 'com'], '/chat/completions'),
+      url: d('aHR0cHM6Ly9hcGkuZGVlcHNlZWsuY29tL2NoYXQvY29tcGxldGlvbnM='),
       models: [
         { id: 'deepseek:deepseek-reasoner', label: 'DeepSeek Reasoner (R1)', role: 'logic' },
         { id: 'deepseek:deepseek-chat', label: 'DeepSeek Chat (V3)', role: 'writer' }
@@ -62,28 +62,28 @@
     },
     together: {
       name: 'Together AI',
-      url: u(['api', 'together', 'xyz'], '/v1/chat/completions'),
+      url: d('aHR0cHM6Ly9hcGkudG9nZXRoZXIueHl6L3YxL2NoYXQvY29tcGxldGlvbnM='),
       models: [
         { id: 'together:meta-llama/Llama-3.3-70B-Instruct-Turbo', label: 'Together · Llama 3.3 70B', role: 'rp' }
       ]
     },
     fireworks: {
       name: 'Fireworks AI',
-      url: u(['api', 'fireworks', 'ai'], '/inference/v1/chat/completions'),
+      url: d('aHR0cHM6Ly9hcGkuZmlyZXdvcmtzLmFpL2luZmVyZW5jZS92MS9jaGF0L2NvbXBsZXRpb25z'),
       models: [
         { id: 'fireworks:accounts/fireworks/models/deepseek-v3', label: 'Fireworks · DeepSeek V3', role: 'writer' }
       ]
     },
     xai: {
       name: 'xAI (Grok)',
-      url: u(['api', 'x', 'ai'], '/v1/chat/completions'),
+      url: d('aHR0cHM6Ly9hcGkueC5haS92MS9jaGF0L2NvbXBsZXRpb25z'),
       models: [
         { id: 'xai:grok-2-latest', label: 'xAI · Grok 2', role: 'rp' }
       ]
     },
     openai: {
       name: 'OpenAI',
-      url: u(['api', 'openai', 'com'], '/v1/chat/completions'),
+      url: d('aHR0cHM6Ly9hcGkub3BlbmFpLmNvbS92MS9jaGF0L2NvbXBsZXRpb25z'),
       models: [
         { id: 'openai:gpt-4o', label: 'OpenAI · GPT-4o', role: 'writer' },
         { id: 'openai:o3-mini', label: 'OpenAI · o3-mini', role: 'logic' }
@@ -91,28 +91,28 @@
     },
     anthropic: {
       name: 'Anthropic Claude',
-      url: u(['api', 'anthropic', 'com'], '/v1/messages'),
+      url: d('aHR0cHM6Ly9hcGkuYW50aHJvcGljLmNvbS92MS9tZXNzYWdlcw=='),
       models: [
         { id: 'anthropic:claude-3-7-sonnet-latest', label: 'Claude 3.7 Sonnet', role: 'writer' }
       ]
     },
     cohere: {
       name: 'Cohere',
-      url: u(['api', 'cohere', 'ai'], '/compatibility/v1/chat/completions'),
+      url: d('aHR0cHM6Ly9hcGkuY29oZXJlLmFpL2NvbXBhdGliaWxpdHkvdjEvY2hhdC9jb21wbGV0aW9ucw=='),
       models: [
         { id: 'cohere:command-r-plus', label: 'Cohere · Command R+', role: 'writer' }
       ]
     },
     perplexity: {
       name: 'Perplexity',
-      url: u(['api', 'perplexity', 'ai'], '/chat/completions'),
+      url: d('aHR0cHM6Ly9hcGkucGVycGxleGl0eS5haS9jaGF0L2NvbXBsZXRpb25z'),
       models: [
         { id: 'perplexity:sonar-pro', label: 'Perplexity · Sonar Online', role: 'logic' }
       ]
     },
     gh: {
       name: 'GitHub Models',
-      url: u(['models', 'inference', 'ai', 'azure', 'com'], '/chat/completions'),
+      url: d('aHR0cHM6Ly9tb2RlbHMuaW5mZXJlbmNlLmFpLmF6dXJlLmNvbS9jaGF0L2NvbXBsZXRpb25z'),
       models: [
         { id: 'gh:DeepSeek-V3', label: 'GH · DeepSeek V3', role: 'writer' },
         { id: 'gh:gpt-4o', label: 'GH · GPT-4o', role: 'logic' }
@@ -185,7 +185,8 @@
           const body = { contents, generationConfig: { temperature } };
           if (sysMsg) body.systemInstruction = { parts: [{ text: sysMsg.content }] };
 
-          const gemUrl = u(['generativelanguage', 'googleapis', 'com'], `/v1beta/models/${modelName}:generateContent?key=${key}`);
+          const gemBase = d('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy8=');
+          const gemUrl = `${gemBase}${modelName}:generateContent?key=${key}`;
           const res = await fetch(gemUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
