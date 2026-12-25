@@ -1,4 +1,4 @@
-/** DRAFT-SORTER · v3.1: Пакетный Систематизатор, Мульти-файловый разбор и Аудитор проекта **/
+/** DRAFT-SORTER · v3.2: Быстрый пакетный систематизатор с живым статусом модели и мгновенной остановкой **/
 (function () {
   'use strict';
 
@@ -38,8 +38,8 @@
     if (!box) return;
 
     const u = GH.activeUniv;
-    const inboxFiles = GH.tree.filter(f =>
-      (f.path.includes('00_Inbox_Входящие/') || f.path.startsWith(`${u}/07_Мастерская_Набросков/`)) &&
+    const queueFiles = GH.tree.filter(f =>
+      (f.path.includes('00_Inbox_Входящие/') || f.path.startsWith(`${u}/07_Мастерская_Набросков/`) || f.path.startsWith(`${u}/06_Мастерская_Черновиков/`)) &&
       f.path.endsWith('.md') &&
       !f.path.endsWith('README.md')
     );
@@ -51,14 +51,15 @@
     box.innerHTML = `
       <div class="hero-card">
         <h2>🧩 Пакетный Систематизатор и Аудитор Вселенной</h2>
-        <p>Закреплённый ИИ: <b>${esc(pinnedLib)}</b> · Выберите сразу несколько файлов из очереди или запустите полный аудит проекта — система разложит всё по нужным папкам и задаст уточняющие вопросы.</p>
+        <p>Закреплённый ИИ: <b>${esc(pinnedLib)}</b> · Выберите файлы из очереди (рекомендуется по 3–10 штук за раз) или запустите аудит проекта.</p>
       </div>
 
       <div class="grid" style="margin-bottom:16px">
         <div class="card">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-            <h3>1. Пакет файлов (${inboxFiles.length})</h3>
+            <h3>1. Очередь разбора (${queueFiles.length})</h3>
             <div style="display:flex;gap:4px">
+              <button class="btn" id="srtSelFiveBtn" title="Отметить первые 5 файлов">☑ 5 шт.</button>
               <button class="btn" id="srtSelAllBtn">☑ Все</button>
               <input type="file" id="srtMultiDisk" multiple accept=".md,.txt" style="display:none">
               <button class="btn" id="srtAddDiskBtn">⬆️ С диска</button>
@@ -66,14 +67,14 @@
           </div>
 
           <div id="srtFilesList" style="max-height:175px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--bg)">
-            ${inboxFiles.length ? inboxFiles.map(f => {
+            ${queueFiles.length ? queueFiles.map(f => {
               const chk = SORTER.selectedPaths.has(f.path) ? 'checked' : '';
               const shortName = f.path.includes('00_Inbox') ? `📥 ${f.path.split('/').pop()}` : `📝 ${f.path.slice(u.length + 1)}`;
               return `<label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;padding:4px 6px;border-radius:6px;background:var(--bg2)">
                 <input type="checkbox" class="srt-fchk" value="${esc(f.path)}" ${chk}>
                 <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(shortName)}</span>
               </label>`;
-            }).join('') : '<div style="font-size:12px;color:var(--txt3);text-align:center;padding:16px">Нет файлов в Inbox и черновиках</div>'}
+            }).join('') : '<div style="font-size:12px;color:var(--txt3);text-align:center;padding:16px">Папка Inbox и черновики пусты</div>'}
           </div>
 
           <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-top:8px;cursor:pointer;color:var(--accent2)">
@@ -85,8 +86,8 @@
           <h3>2. Дополнительный текст и запуск</h3>
           <textarea id="srtRawText" class="field" style="flex:1;min-height:95px;font-family:var(--mono);margin:0" placeholder="Опционально: вставьте сюда сырой текст или заметку из буфера…">${esc(SORTER.extraRawText)}</textarea>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn p" id="srtAnalyzeBatchBtn" style="flex:1">🔍 Разобрать выбранные файлы</button>
-            <button class="btn" id="srtAuditProjectBtn" title="Проверить структуру всех файлов Вселенной, дубли и нестыковки">🩺 Аудит всего проекта</button>
+            <button class="btn p" id="srtAnalyzeBatchBtn" style="flex:1">🔍 Разобрать выбранные</button>
+            <button class="btn" id="srtAuditProjectBtn" title="Проверить структуру всех файлов Вселенной">🩺 Аудит проекта</button>
             <button class="btn" id="srtStopBtn" style="display:none;background:var(--bad);color:#fff">⏹ Стоп</button>
           </div>
         </div>
@@ -102,6 +103,15 @@
         else SORTER.selectedPaths.delete(ch.value);
       };
     });
+
+    $('srtSelFiveBtn').onclick = () => {
+      const chks = Array.from(box.querySelectorAll('.srt-fchk'));
+      SORTER.selectedPaths.clear();
+      chks.forEach((c, idx) => {
+        c.checked = idx < 5;
+        if (idx < 5) SORTER.selectedPaths.add(c.value);
+      });
+    };
 
     $('srtSelAllBtn').onclick = () => {
       const chks = Array.from(box.querySelectorAll('.srt-fchk'));
@@ -129,7 +139,11 @@
     };
 
     $('srtRawText').oninput = e => { SORTER.extraRawText = e.target.value; };
-    $('srtStopBtn').onclick = () => { if (SORTER.abortCtrl) SORTER.abortCtrl.abort(); };
+    $('srtStopBtn').onclick = () => {
+      if (SORTER.abortCtrl) SORTER.abortCtrl.abort();
+      const st = $('srtStatus');
+      if (st) st.innerHTML = '⏹ <b>Останавливаю…</b>';
+    };
     $('srtAnalyzeBatchBtn').onclick = () => runBatchAnalysis(toastFn, onAfterCommit);
     $('srtAuditProjectBtn').onclick = () => runFullProjectAudit(toastFn, onAfterCommit);
 
@@ -138,59 +152,53 @@
     }
   }
 
-  async function askModelForBlocks(sourceLabel, sourcePath, textChunk, cleanEmochi, signal) {
+  async function askModelForBlocks(sourceLabel, sourcePath, textChunk, cleanEmochi, signal, onLiveStatus) {
     const u = GH.activeUniv;
-    const existingFiles = getTargetFilesList().map(p => p.slice(u.length + 1)).slice(0, 85);
+    const existingFiles = getTargetFilesList().map(p => p.slice(u.length + 1)).slice(0, 65);
 
     const sysPrompt = [
-      `Ты Пакетный Систематизатор студии Omniverse Studio 3.1. Активная Вселенная: ${u}.`,
+      `Ты Пакетный Систематизатор студии Omniverse Studio 3.2. Вселенная: ${u}. Отвечай максимально сжато.`,
       cleanEmochi ? 'Отбрось светскую болтовню и пустые реплики — выдели только содержательные смысловые блоки.' : '',
-      `Анализируемый источник: ${sourceLabel}.`,
-      'ЗАДАЧА: Разбей текст на смысловые фрагменты (1–6 блоков). Для каждого укажи точный целевой файл.',
-      'Если есть малейшая развилка (непонятно в досье какого героя, в какую главу или в канон/What-If) — сформулируй КОРОТКИЙ уточняющий вопрос и 2–3 кнопки-ответа с точными путями.',
+      `Источник: ${sourceLabel}.`,
+      'ЗАДАЧА: Разбей текст на смысловые фрагменты (1–5 блоков). Для каждого укажи точный целевой файл.',
+      'Если есть неоднозначность — сформулируй КОРОТКИЙ вопрос автору и 2–3 кнопки-ответа с точными путями.',
       'ЗАПРЕТ АВТО-ЦЕНЗОРА: Никаких старых имён (Арма, Мурей, Валтас, Камайн, Нитор).',
-      `Существующие файлы внутри ${u}/:\n${existingFiles.join('\n')}`,
+      `Файлы внутри ${u}/:\n${existingFiles.join('\n')}`,
       'Верни СТРОГО валидный JSON-массив без обёрток:',
-      `[
-  {
-    "title": "Заголовок блока",
-    "category": "Персонаж | Мир | Канон | Сцена | Связи | Таймлайн",
-    "suggestedPath": "${u}/путь/к/файлу.md",
-    "question": "Короткий вопрос автору (или пусто, если всё очевидно)",
-    "options": [
-      { "label": "Вариант 1", "path": "${u}/путь_1.md" },
-      { "label": "Вариант 2", "path": "${u}/путь_2.md" }
-    ],
-    "cleanedText": "Чистый текст в Markdown"
-  }
-]`
+      `[{"title":"Заголовок","category":"Персонаж|Мир|Канон|Сцена|Связи|Таймлайн","suggestedPath":"${u}/путь.md","question":"Вопрос (или пусто)","options":[{"label":"Вариант 1","path":"${u}/путь1.md"}],"cleanedText":"Текст в Markdown"}]`
     ].filter(Boolean).join('\n');
 
     const candidates = [];
     const pinned = AI.roleModels?.librarian;
     if (pinned && pinned !== 'auto') candidates.push(pinned);
-    aiRouter.getAvailableModels().forEach(m => {
+
+    const avail = aiRouter.getAvailableModels();
+    const fastFirst = [...avail.filter(m => m.role === 'fast'), ...avail.filter(m => m.role !== 'fast')];
+    fastFirst.forEach(m => {
       if (!candidates.includes(m.id)) candidates.push(m.id);
     });
 
-    if (!candidates.length) throw new Error('Добавьте хотя бы один ключ ИИ во вкладке «⚙️ Ключи и База»!');
+    const topCandidates = candidates.slice(0, 3);
+    if (!topCandidates.length) throw new Error('Добавьте хотя бы один ключ ИИ во вкладке «⚙️ Ключи и База»!');
 
     let lastErr = null;
-    for (const mid of candidates) {
+    for (const mid of topCandidates) {
       if (signal?.aborted) throw new Error('Остановлено пользователем');
+      const mLabel = aiRouter.findModelLabel(mid);
+      if (onLiveStatus) onLiveStatus(mLabel);
       try {
         const res = await aiRouter.callSingleModel(mid, [
           { role: 'system', content: sysPrompt },
-          { role: 'user', content: `Разбери и систематизируй:\n\n${textChunk.slice(0, 22000)}` }
+          { role: 'user', content: `Разбери и систематизируй:\n\n${textChunk.slice(0, 14000)}` }
         ], [], 0.2, signal, false, null);
 
         const match = res.text.match(/\[[\s\S]*\]/);
-        if (!match) throw new Error('Некорректный JSON от модели');
+        if (!match) throw new Error('Модель вернула не JSON');
         const arr = JSON.parse(match[0]);
         if (!Array.isArray(arr)) throw new Error('Ожидался массив блоков');
 
         return {
-          modelLabel: aiRouter.findModelLabel(mid),
+          modelLabel: mLabel,
           items: arr.map(b => ({
             id: 'blk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
             enabled: true,
@@ -210,7 +218,7 @@
         lastErr = e;
       }
     }
-    throw lastErr || new Error('Модели недоступны');
+    throw lastErr || new Error('Модели не ответили за отведённое время');
   }
 
   async function runBatchAnalysis(toastFn, onAfterCommit) {
@@ -248,7 +256,7 @@
       for (let i = 0; i < tasks.length; i++) {
         if (SORTER.abortCtrl.signal.aborted) break;
         const t = tasks[i];
-        status.innerHTML = `⏳ <b>Обрабатываю [${i + 1} из ${tasks.length}]:</b> ${esc(t.label)}… (найдено блоков: ${SORTER.blocks.length})`;
+        status.innerHTML = `⏳ <b>[${i + 1} из ${tasks.length}]</b> Читаю: <b>${esc(t.label)}</b>…`;
 
         let content = t.text || '';
         if (t.type === 'file') {
@@ -258,7 +266,12 @@
         }
         if (!content.trim()) continue;
 
-        const out = await askModelForBlocks(t.label, t.path, content, cleanEmochi, SORTER.abortCtrl.signal);
+        const out = await askModelForBlocks(
+          t.label, t.path, content, cleanEmochi, SORTER.abortCtrl.signal,
+          mName => {
+            status.innerHTML = `⏳ <b>[${i + 1} из ${tasks.length}]</b> ${esc(t.label)} → опрашиваю <b>${esc(mName)}</b>… (блоков: ${SORTER.blocks.length})`;
+          }
+        );
         lastModel = out.modelLabel;
         SORTER.blocks.push(...out.items);
         if (t.path) SORTER.processedSources.add(t.path);
@@ -266,13 +279,13 @@
         renderBlocksCards(toastFn, onAfterCommit);
 
         if (i < tasks.length - 1 && !SORTER.abortCtrl.signal.aborted) {
-          await new Promise(r => setTimeout(r, 2000));
+          await new Promise(r => setTimeout(r, 1200));
         }
       }
 
       status.innerHTML = `✅ <b>Пакетный анализ завершён (${esc(lastModel)}):</b> обработано источников: <b>${tasks.length}</b>, выделено блоков: <b>${SORTER.blocks.length}</b>.`;
     } catch (err) {
-      status.innerHTML = `⚠️ <b>Прервано:</b> ${esc(err.message)} (уже найденные блоки сохранены ниже).`;
+      status.innerHTML = `⚠️ <b>Остановлено / Ошибка:</b> ${esc(err.message)} (найденные блоки сохранены ниже).`;
     } finally {
       SORTER.running = false;
       SORTER.abortCtrl = null;
@@ -283,19 +296,21 @@
     }
   }
 
-  /* ---------- Глобальный аудит и систематизация всего проекта ---------- */
   async function runFullProjectAudit(toastFn, onAfterCommit) {
     if (SORTER.running) return;
     const status = $('srtStatus');
     const btnRun = $('srtAnalyzeBatchBtn');
     const btnAudit = $('srtAuditProjectBtn');
+    const btnStop = $('srtStopBtn');
 
     SORTER.running = true;
+    SORTER.abortCtrl = new AbortController();
     SORTER.blocks = [];
     btnRun.disabled = true;
     btnAudit.disabled = true;
+    btnStop.style.display = 'inline-flex';
     status.style.display = 'block';
-    status.innerHTML = '🩺 <b>Сканирую всю архитектуру Вселенной, проверяю папки, пустые карточки и канон…</b>';
+    status.innerHTML = '🩺 <b>Мгновенно сканирую все файлы Вселенной из локального кэша…</b>';
 
     const u = GH.activeUniv;
     const allFiles = GH.tree.filter(f => f.path.startsWith(u + '/') && f.path.endsWith('.md'));
@@ -326,21 +341,27 @@
       SORTER.running = false;
       btnRun.disabled = false;
       btnAudit.disabled = false;
+      btnStop.style.display = 'none';
       return;
     }
 
     try {
       const summaryText = `Отчёт аудита Вселенной ${u} (${allFiles.length} файлов):\n` + reportLines.join('\n');
-      const out = await askModelForBlocks('Аудит структуры проекта', '', summaryText, false, null);
+      const out = await askModelForBlocks(
+        'Аудит структуры проекта', '', summaryText, false, SORTER.abortCtrl.signal,
+        mName => { status.innerHTML = `🩺 Формирую план исправлений через <b>${esc(mName)}</b>…`; }
+      );
       SORTER.blocks = out.items;
-      status.innerHTML = `🩺 <b>Аудит завершён:</b> найдено замечаний: <b>${reportLines.length}</b> (файлов вне папок: ${orphanCount}). Проверьте предложенные шаги систематизации ниже:`;
+      status.innerHTML = `🩺 <b>Аудит завершён:</b> найдено замечаний: <b>${reportLines.length}</b> (файлов вне папок: ${orphanCount}). Проверьте шаги ниже:`;
       renderBlocksCards(toastFn, onAfterCommit);
     } catch (err) {
       status.innerHTML = `🩺 <b>Найдены замечания (${reportLines.length}):</b><br><pre style="margin-top:8px;white-space:pre-wrap;font-size:12px">${esc(reportLines.join('\n'))}</pre>`;
     } finally {
       SORTER.running = false;
+      SORTER.abortCtrl = null;
       btnRun.disabled = false;
       btnAudit.disabled = false;
+      btnStop.style.display = 'none';
     }
   }
 
