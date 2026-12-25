@@ -1,10 +1,9 @@
-/** STUDIO-TOOLS · Pro 2.2: Прописанные профили всех 8 ролей, Умный Радар, Паспорт коммита, Diff, Undo, Граф и Бэкап **/
+/** STUDIO-TOOLS · Pro 2.3: Прописанные профили всех 8 ролей, Умный Радар, Паспорт коммита, Diff, Undo, Граф и Бэкап **/
 (function () {
   'use strict';
 
   const FORBIDDEN_RE = /(Арма|Мурей|Валтас|Камайн|Нитор)/i;
 
-  /* ---------- Глубокие системные профили всех 8 ролей студии ---------- */
   const ROLE_PROFILES = {
     librarian: [
       'РОЛЬ: ВЫДЕЛЕННЫЙ БИБЛИОТЕКАРЬ-СВЕРЩИК АРХИВА.',
@@ -158,7 +157,6 @@
     }
   ];
 
-  /* ---------- Трекер реальных коммитов (Паспорт коммита + Кнопка Отката Undo) ---------- */
   const UNDO_STACK = [];
   let currentTurnBackups = [];
   let currentTurnCommittedPaths = [];
@@ -376,7 +374,6 @@
       }
     }
 
-    // Определяем активный профиль роли (учитываем @специалиста в тексте или текущий режим)
     const qLower = String(opts.userText || '').trim().toLowerCase();
     let activeProfile = ROLE_PROFILES[opts.mode] || ROLE_PROFILES.canon;
     if (qLower.startsWith('@библиотекар')) activeProfile = ROLE_PROFILES.librarian;
@@ -386,7 +383,7 @@
     else if (qLower.startsWith('@арт')) activeProfile = ROLE_PROFILES.art;
 
     const sysText = [
-      `Ты встроенный ИИ-движок студии Omniverse Studio Pro 2.2. Активная Вселенная: ${u}.`,
+      `Ты встроенный ИИ-движок студии Omniverse Studio Pro 2.3. Активная Вселенная: ${u}.`,
       activeProfile,
       'АБСОЛЮТНЫЙ ЗАПРЕТ (АВТО-ЦЕНЗОР): Никогда не используй старые запрещённые имена: Арма, Мурей, Валтас, Камайн, Нитор.',
       GH.shieldOn
