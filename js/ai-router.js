@@ -1,4 +1,4 @@
-/** AI-ROUTER · Pro 2.2: Закрепление ИИ за ролями, Ротатор ключей (Cooldown), @Специалисты, Консилиум и Gemini+Qwen Tools **/
+/** AI-ROUTER · Pro 2.3: Закрепление ИИ за ролями, Ротатор ключей (Cooldown), @Специалисты, Консилиум и Gemini+Qwen Tools **/
 (function () {
   'use strict';
 
@@ -319,7 +319,6 @@
     }
     const ordered = [...avail.filter(m => m.role === targetRole), ...avail.filter(m => m.role !== targetRole)];
 
-    // Проверяем закрепление ИИ за ролью (например, librarian, canon, writer, rp, draft)
     const rKey = explicitRoleKey || mode;
     const pinnedId = AI.roleModels?.[rKey];
     if (pinnedId && pinnedId !== 'auto') {
@@ -578,7 +577,6 @@
     const rKey = explicitRoleKey || cmd?.roleKey || mode;
     const rolePinned = AI.roleModels?.[rKey];
 
-    // Приоритет: 1) явная роль (например, librarian), 2) ручной выбор вверху, 3) авто-подбор
     if (explicitRoleKey && rolePinned && rolePinned !== 'auto') {
       candidates.push({ id: rolePinned, label: `${findModelLabel(rolePinned)} [Роль]` });
     } else if (AI.selected !== 'auto') {
