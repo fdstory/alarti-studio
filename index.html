@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Omniverse Studio Pro</title>
-<link rel="stylesheet" href="css/studio.css">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>Omniverse Studio Pro 2.3</title>
+<link rel="stylesheet" href="css/studio.css?v=35">
 </head>
 <body>
 <div class="app" id="app">
@@ -13,7 +16,7 @@
       <div class="logo-mark">Ω</div>
       <div>
         <div class="logo-name">Omniverse Studio</div>
-        <div class="logo-sub">Мультивселенная &amp; ИИ</div>
+        <div class="logo-sub">Pro 2.3 · Мультивселенная</div>
       </div>
     </div>
 
@@ -22,10 +25,10 @@
       <select id="selUniverse" class="ctx-sel"></select>
     </div>
 
-    <button class="newchat" id="btnNewChat">+ Новый диалог / Сцена</button>
+    <button class="newchat" id="btnNewChat">+ Новый мульти-чат</button>
 
     <div class="mode-box" id="modeBox">
-      <button class="m-btn on" data-m="canon" title="Проверка канона, правка и разбор файлов">🕵️ Архивариус</button>
+      <button class="m-btn on" data-m="canon" title="Логика, канон и проверка">🕵️ Архивариус</button>
       <button class="m-btn" data-m="rp" title="Ролевой отыгрыш от лица персонажа">🎭 Ролевая RP</button>
       <button class="m-btn" data-m="writer" title="Написание глав и сцен книги">✍️ Писатель</button>
       <button class="m-btn" data-m="draft" title="Быстрые наброски и поэпизодники">💡 Наброски</button>
@@ -52,7 +55,7 @@
     <div class="side-foot">
       <span class="dot" id="ghDot"></span>
       <span id="ghStat" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Не подключено</span>
-      <button class="iconbtn" id="btnTheme" title="Сменить тему (Тёмная / Светлая / Сепия)">◑</button>
+      <button class="iconbtn" id="btnTheme" title="Конструктор тем и интерфейса">🎨</button>
       <button class="iconbtn" id="btnInspector" title="Инспектор памяти ИИ">🧠</button>
     </div>
   </aside>
@@ -61,19 +64,19 @@
     <div class="topbar">
       <button class="iconbtn mobile-only" id="btnMenu">☰</button>
       <div class="tabs" id="tabs">
-        <button class="tab on" data-v="chat">💬 Студия</button>
-        <button class="tab" data-v="graph">🕸 Граф</button>
+        <button class="tab on" data-v="chat">💬 Мульти-чат</button>
+        <button class="tab" data-v="graph">🕸 Граф &amp; Таймлайн</button>
         <button class="tab" data-v="sketch">📝 Наброски</button>
         <button class="tab" data-v="cards">📇 Герои</button>
         <button class="tab" data-v="files">📁 Файлы</button>
-        <button class="tab" data-v="import">📥 Импорт</button>
+        <button class="tab" data-v="import">🤖 Библиотекарь</button>
         <button class="tab" data-v="books">📚 Книги</button>
-        <button class="tab" data-v="settings">⚙️ Ключи</button>
+        <button class="tab" data-v="settings">⚙️ Ключи и Роли</button>
       </div>
       <span class="sp"></span>
       <button class="btn" id="btnQuickIdea" title="Мгновенно записать идею на ходу в Inbox">⚡ Идея</button>
       <button class="btn" id="btnSprint" title="Писательский спринт-таймер 15 мин">⏱ Спринт</button>
-      <select class="ai-sel" id="modelSelect" title="Выбор нейросети или Авто-балансировщик">
+      <select class="ai-sel" id="modelSelect" title="Активная модель в чате (можно менять на лету)">
         <option value="auto">🧠 Авто-подбор ИИ</option>
       </select>
       <button class="iconbtn" id="btnSync" title="Обновить базу с GitHub">🔄</button>
@@ -81,24 +84,25 @@
     </div>
 
     <div class="content">
-      <!-- 1. СТУДИЯ ИИ -->
+      <!-- 1. ЕДИНЫЙ МУЛЬТИ-ЧАТ -->
       <div class="view on" id="v-chat">
         <div class="chat-scroll" id="chatScroll"><div class="chat-inner" id="chatInner"></div></div>
         <div class="slash-menu" id="slashMenu"><div class="slash-list" id="slashList"></div></div>
         <div class="ctx-pills" id="ctxPills"></div>
         <div class="input-wrap"><div class="input-box">
-          <textarea id="chatInput" rows="1" placeholder="Напишите задачу, команду («Утверждаем») или нажмите / для списка команд…"></textarea>
+          <textarea id="chatInput" rows="1" placeholder="Пишите задачу, вызывайте @писатель / @библиотекарь / @консилиум / @дьявол или нажмите /…"></textarea>
           <span class="input-meta" id="inputCounter">0 сл.</span>
           <button class="send" id="btnSend" title="Отправить (Enter)">↑</button>
         </div></div>
       </div>
 
-      <!-- 2. ГРАФ СВЯЗЕЙ И АНАЛИТИКА -->
+      <!-- 2. ГРАФ СВЯЗЕЙ, РУЖЬЯ ЧЕХОВА И МУЛЬТИ-ТАЙМЛАЙН -->
       <div class="view" id="v-graph"><div class="scroll-area"><div class="container">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
-          <h2 style="flex:1">🕸 Интерактивный Граф Связей и Ружья Чехова</h2>
-          <button class="btn p" id="btnRefreshGraph">🔄 Обновить граф</button>
-          <button class="btn" id="btnEditMatrix">✎ Открыть Матрицу_Связей.md</button>
+          <h2 style="flex:1">🕸 Граф Связей, Таймлайн и Ружья Чехова</h2>
+          <button class="btn p" id="btnRefreshGraph">🔄 Обновить</button>
+          <button class="btn" id="btnEditMatrix">✎ Матрица_Связей.md</button>
+          <button class="btn" id="btnEditTimeline">⏳ Таймлайн.md</button>
         </div>
         <div class="graph-wrap" id="graphCanvas"></div>
         <div class="grid" id="graphDetails"></div>
@@ -127,13 +131,13 @@
       <!-- 4. ПЕРСОНАЖИ -->
       <div class="view" id="v-cards"><div class="scroll-area"><div class="container">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-          <h2 style="flex:1">📇 Персонажи, Варианты и Основной мир</h2>
+          <h2 style="flex:1">📇 Персонажи, Варианты и Состояние</h2>
           <button class="btn p" id="btnCreateChar">+ Новый герой</button>
         </div>
         <div class="grid" id="cardsGrid"></div>
       </div></div></div>
 
-      <!-- 5. ФАЙЛЫ И РЕДАКТОР (SPLIT-SCREEN + ЧИТАЛКА + СНИМКИ) -->
+      <!-- 5. ФАЙЛЫ И РЕДАКТОР (SPLIT-SCREEN + ЧИТАЛКА + НОЧНОЙ СТОРОЖ) -->
       <div class="view" id="v-files"><div class="split">
         <div class="f-side">
           <div style="padding:8px;display:flex;gap:4px">
@@ -145,18 +149,10 @@
         <div class="f-main" id="fMain"><div class="empty-msg">Выберите файл слева для чтения, правки (Ctrl+S), типографики или режима книги</div></div>
       </div></div>
 
-      <!-- 6. ИМПОРТ ЧАТОВ И ФАЙЛОВ -->
-      <div class="view" id="v-import"><div class="scroll-area"><div class="container">
-        <div class="hero-card"><h2>📥 Разгрузчик внешних чатов и старой базы</h2><p>Загрузите файлы с устройства или вставьте текст переписки — ИИ разложит всё по папкам Вселенной.</p></div>
-        <textarea id="importText" class="field" style="min-height:200px;font-family:var(--mono)" placeholder="Вставьте текст переписки…"></textarea>
-        <div style="display:flex;gap:10px;margin-top:12px">
-          <button class="btn p" id="btnProcessImport">✨ Разобрать с ИИ</button>
-          <button class="btn" id="btnSaveRawImport">💾 В папку Входящие</button>
-        </div>
-        <pre id="importLog" style="display:none;margin-top:14px;background:var(--bg3);border:1px solid var(--accent);padding:14px;border-radius:10px;white-space:pre-wrap;font:12px var(--mono)"></pre>
-      </div></div></div>
+      <!-- 6. ВЫДЕЛЕННЫЙ БИБЛИОТЕКАРЬ И СВЕРЩИК (ЭКОНОМНЫЙ КОНВЕЙЕР) -->
+      <div class="view" id="v-import"><div class="scroll-area"><div class="container"></div></div></div>
 
-      <!-- 7. КНИГИ, СЧЁТЧИК СЛОВ И ГЛОБАЛЬНАЯ ЗАМЕНА -->
+      <!-- 7. КНИГИ, СЧЁТЧИК СЛОВ, БЭКАП И ГЛОБАЛЬНАЯ ЗАМЕНА -->
       <div class="view" id="v-books"><div class="scroll-area"><div class="container">
         <h2 style="margin-bottom:14px">📚 Компилятор Книг, Прогресс и Инструменты Вселенной</h2>
         <div id="booksStatsGrid" class="grid" style="margin-bottom:16px"></div>
@@ -180,17 +176,20 @@
             <button class="btn p" id="btnGlobalReplace" style="margin-top:10px;width:100%">Заменить во всех файлах</button>
           </div>
           <div class="card">
-            <h3>🩺 Полный аудит канона</h3>
-            <p style="font-size:12px;color:var(--txt2);margin:6px 0">Поиск запрещённых имён, проверка тегов и структуры.</p>
-            <button class="btn p" id="btnRunDiag" style="margin-top:10px;width:100%">Запустить проверку</button>
+            <h3>🩺 Полный аудит и Бэкап</h3>
+            <p style="font-size:12px;color:var(--txt2);margin:6px 0">Проверка канона, тегов и скачивание полного сводного бэкапа Вселенной.</p>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <button class="btn p" id="btnRunDiag" style="flex:1">🩺 Аудит канона</button>
+              <button class="btn" id="btnFullBackup">📦 Бэкап (.md)</button>
+            </div>
           </div>
         </div>
         <pre id="diagOut" style="display:none;background:var(--bg3);border:1px solid var(--line);padding:16px;border-radius:12px;font:12px var(--mono);white-space:pre-wrap"></pre>
       </div></div></div>
 
-      <!-- 8. КЛЮЧИ -->
+      <!-- 8. КЛЮЧИ И ЗАКРЕПЛЕНИЕ ИИ ЗА РОЛЯМИ -->
       <div class="view" id="v-settings"><div class="scroll-area"><div class="container">
-        <h2 style="margin-bottom:14px">⚙️ Хранилище GitHub и Менеджер Ключей ИИ</h2>
+        <h2 style="margin-bottom:14px">⚙️ Хранилище, Ключи и Закрепление ИИ за Ролями</h2>
         <div class="grid">
           <div class="card">
             <h3>1. Хранилище GitHub</h3>
@@ -208,8 +207,23 @@
               <h3>2. Ваши API-ключи ИИ</h3>
               <button class="btn p" id="btnAddKeyModal">+ Добавить ключ</button>
             </div>
-            <p style="font-size:11.5px;color:var(--txt2);margin-bottom:10px">Добавляйте любое количество ключей от любых провайдеров. Система сама распределит нагрузку.</p>
-            <div id="keysList" style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto"></div>
+            <p style="font-size:11.5px;color:var(--txt2);margin-bottom:10px">Умный ротатор сам чередует ключи и ставит их на паузу при лимитах.</p>
+            <div id="keysList" style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto"></div>
+          </div>
+
+          <div class="card">
+            <h3>3. 🎯 Закрепление ИИ за ролями</h3>
+            <p style="font-size:11.5px;color:var(--txt2);margin-bottom:6px">Назначьте свою нейросеть для каждой задачи или оставьте Авто-подбор:</p>
+            <label class="lbl">🤖 Библиотекарь / Сверщик Inbox:</label>
+            <select id="roleLibModel" class="field role-sel" data-role="librarian"></select>
+            <label class="lbl">🕵️ Архивариус (Логика и Канон):</label>
+            <select id="roleCanonModel" class="field role-sel" data-role="canon"></select>
+            <label class="lbl">✍️ Писатель (Главы и Сцены):</label>
+            <select id="roleWriterModel" class="field role-sel" data-role="writer"></select>
+            <label class="lbl">🎭 Ролевая RP (Диалоги героев):</label>
+            <select id="roleRpModel" class="field role-sel" data-role="rp"></select>
+            <label class="lbl">💡 Наброски и Мозговой штурм:</label>
+            <select id="roleDraftModel" class="field role-sel" data-role="draft"></select>
           </div>
         </div>
 
@@ -236,11 +250,13 @@
     <label class="lbl">Выберите источник (провайдера):</label>
     <select id="newKeyProv" class="field">
       <option value="gem">Google AI Studio (Gemini 3.8 Flash / 3.5 Lite)</option>
-      <option value="groq">Groq (Qwen 3.8 27B / GPT-OSS 120B)</option>
-      <option value="or">OpenRouter (Авто-роутер бесплатных)</option>
-      <option value="mistral">Mistral AI (Mistral Large)</option>
+      <option value="groq">Groq (Qwen 3.8 27B / GPT-OSS 120B / 20B)</option>
+      <option value="cerebras">Cerebras (Llama 3.3 70B · Сверхбыстрый)</option>
+      <option value="mistral">Mistral AI (Mistral Large / Small)</option>
+      <option value="nvidia">NVIDIA NIM (Qwen 3 235B / DeepSeek R1)</option>
       <option value="samba">SambaNova (Llama 3.3 70B)</option>
-      <option value="cerebras">Cerebras (Llama 3.3 70B)</option>
+      <option value="or">OpenRouter (Авто-роутер бесплатных)</option>
+      <option value="gh">GitHub Models (GPT-4o)</option>
       <option value="deepseek">DeepSeek Official</option>
       <option value="together">Together AI</option>
       <option value="fireworks">Fireworks AI</option>
@@ -249,12 +265,11 @@
       <option value="anthropic">Anthropic (Claude 3.7 Sonnet)</option>
       <option value="cohere">Cohere</option>
       <option value="perplexity">Perplexity</option>
-      <option value="gh">GitHub Models</option>
     </select>
     <label class="lbl">Заметка / Имя ключа (необязательно):</label>
     <input id="newKeyLabel" class="field" placeholder="Например: Основной Google или Аккаунт 2">
     <label class="lbl">Сам API-ключ:</label>
-    <input id="newKeyVal" type="password" class="field" placeholder="Вставьте ключ (AIza..., gsk_..., sk-...)">
+    <input id="newKeyVal" type="password" class="field" placeholder="Вставьте ключ (AIza..., gsk_..., nvapi-...)">
     <div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end">
       <button class="btn" id="btnCancelKey">Отмена</button>
       <button class="btn p" id="btnConfirmKey">Добавить в пул</button>
@@ -275,11 +290,66 @@
   </div>
 </div>
 
+<!-- МОДАЛЬНОЕ ОКНО «КОНСТРУКТОР ТЕМ И ИНТЕРФЕЙСА» -->
+<div id="themeModal" style="display:none;position:fixed;inset:0;z-index:920;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:16px">
+  <div class="card" style="width:100%;max-width:560px;max-height:90vh;overflow-y:auto;background:var(--bg2);border:1px solid var(--accent)">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <h3>🎨 Конструктор Интерфейса и Пресетов Тем</h3>
+      <button class="iconbtn" id="btnCloseTheme">✕</button>
+    </div>
+
+    <label class="lbl">1. Быстрые встроенные пресеты:</label>
+    <div id="themePresetsRow" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;margin-bottom:12px"></div>
+
+    <label class="lbl">2. Тонкая настройка палитры:</label>
+    <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;margin-bottom:12px">
+      <div class="color-row"><span>Основной фон</span><input type="color" id="thBg" value="#0d0d0f"></div>
+      <div class="color-row"><span>Боковые панели</span><input type="color" id="thBg2" value="#141418"></div>
+      <div class="color-row"><span>Карточки и чат</span><input type="color" id="thBg3" value="#1c1c22"></div>
+      <div class="color-row"><span>Цвет текста</span><input type="color" id="thTxt" value="#ececef"></div>
+      <div class="color-row"><span>Главный акцент</span><input type="color" id="thAccent" value="#7c5cfc"></div>
+      <div class="color-row"><span>Рамки и линии</span><input type="color" id="thLine" value="#2a2a33"></div>
+    </div>
+
+    <label class="lbl">3. Шрифт, размер и геометрия:</label>
+    <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;margin-bottom:14px">
+      <div>
+        <span style="font-size:11px;color:var(--txt3)">Гарнитура шрифта:</span>
+        <select id="thFont" class="field">
+          <option value="'Inter', -apple-system, 'Segoe UI', sans-serif">Современный (Inter)</option>
+          <option value="Georgia, 'Times New Roman', serif">Книжный (Georgia Serif)</option>
+          <option value="'JetBrains Mono', Consolas, monospace">Печатная машинка (Mono)</option>
+        </select>
+      </div>
+      <div>
+        <span style="font-size:11px;color:var(--txt3)">Размер текста (<b id="thSizeVal">14px</b>):</span>
+        <input type="range" id="thSize" min="12" max="18" value="14" style="width:100%;margin-top:10px">
+      </div>
+      <div>
+        <span style="font-size:11px;color:var(--txt3)">Ширина чата (<b id="thWidthVal">840px</b>):</span>
+        <input type="range" id="thWidth" min="680" max="1140" step="20" value="840" style="width:100%;margin-top:10px">
+      </div>
+      <div>
+        <span style="font-size:11px;color:var(--txt3)">Скругление углов (<b id="thRadVal">12px</b>):</span>
+        <input type="range" id="thRad" min="2" max="22" value="12" style="width:100%;margin-top:10px">
+      </div>
+    </div>
+
+    <label class="lbl">4. Сохранить или загрузить тему как файл с диска:</label>
+    <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
+      <input id="thPresetName" class="field" style="flex:1;min-width:160px;margin:0" placeholder="Название темы (например: Аларти_Ночь)">
+      <button class="btn p" id="btnDownloadTheme">💾 Скачать тему (.json)</button>
+      <button class="btn" id="btnUploadTheme">📂 Загрузить с диска</button>
+      <input type="file" id="fileThemePick" accept=".json" style="display:none">
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
-<script src="js/vault-lock.js"></script>
-<script src="js/github-fs.js"></script>
-<script src="js/ai-router.js"></script>
-<script src="js/studio-tools.js"></script>
-<script src="js/app.js"></script>
+<script src="js/vault-lock.js?v=35"></script>
+<script src="js/github-fs.js?v=35"></script>
+<script src="js/ai-router.js?v=35"></script>
+<script src="js/studio-tools.js?v=35"></script>
+<script src="js/app.js?v=35"></script>
 </body>
 </html>
