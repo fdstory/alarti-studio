@@ -1,8 +1,9 @@
-/** APP.JS · Pro 2.2: Единый Мульти-чат, Конвейер Библиотекаря, Авто-сжатие диалога, Граф, Split-Screen **/
+/** APP.JS · Pro 2.2 (Safe-Bind Edition: защита от сбоев при кэше HTML) **/
 (function () {
   'use strict';
 
   const $ = id => document.getElementById(id);
+  const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   const ST = {
@@ -20,6 +21,7 @@
     sprintTimer: null,
     sprintLeft: 0,
     dualMode: false,
+    initialized: false,
     theme: localStorage.getItem('omni.theme') || 'dark'
   };
 
@@ -58,6 +60,7 @@
 
   function toast(msg) {
     const t = $('toast');
+    if (!t) return;
     t.textContent = msg;
     t.classList.add('on');
     clearTimeout(t._tm);
@@ -99,9 +102,12 @@
     menu.classList.add('on');
     list.querySelectorAll('[data-sl]').forEach((btn, idx) => {
       btn.onclick = () => {
-        $('chatInput').value = matched[idx].fill;
+        const inp = $('chatInput');
+        if (inp) {
+          inp.value = matched[idx].fill;
+          inp.focus();
+        }
         menu.classList.remove('on');
-        $('chatInput').focus();
       };
     });
   }
@@ -136,9 +142,12 @@
       btn.onclick = () => {
         const item = quickCmds[Number(btn.dataset.qcmd)];
         if (item.action) return item.action();
-        $('chatInput').value = item.text;
-        if (item.text.endsWith(' ')) $('chatInput').focus();
-        else sendMessage();
+        const inp = $('chatInput');
+        if (inp) {
+          inp.value = item.text;
+          if (item.text.endsWith(' ')) inp.focus();
+          else sendMessage();
+        }
       };
     });
   }
@@ -273,19 +282,19 @@
       </div>
     `;
 
-    $('btnRefreshInboxList').onclick = async () => {
+    on('btnRefreshInboxList', 'click', async () => {
       await ghApi.syncTree();
       renderImportConveyor();
-    };
+    });
 
-    $('btnSelectAllInbox').onclick = () => {
+    on('btnSelectAllInbox', 'click', () => {
       const chks = Array.from(document.querySelectorAll('.inb-chk'));
       const allChecked = chks.every(c => c.checked);
       chks.forEach(c => c.checked = !allChecked);
-    };
+    });
 
-    $('btnPickBatchFiles').onclick = () => $('batchFilesInput').click();
-    $('batchFilesInput').onchange = async e => {
+    on('btnPickBatchFiles', 'click', () => $('batchFilesInput')?.click());
+    on('batchFilesInput', 'change', async e => {
       const files = Array.from(e.target.files || []);
       if (!files.length) return;
       const log = $('importLog');
@@ -302,28 +311,28 @@
       }
       await ghApi.syncTree();
       renderImportConveyor();
-    };
+    });
 
-    $('btnSaveRawImport').onclick = async () => {
-      const txt = $('importText').value.trim();
+    on('btnSaveRawImport', 'click', async () => {
+      const txt = $('importText')?.value.trim();
       if (!txt) return;
       const p = `00_Издательство_и_Межмирье/00_Inbox_Входящие/Чат_${Date.now()}.md`;
       await ghApi.writeFile(p, txt, 'Сохранение чата в Inbox');
-      $('importText').value = '';
+      if ($('importText')) $('importText').value = '';
       await ghApi.syncTree();
       renderImportConveyor();
       toast('Добавлено в очередь Inbox!');
-    };
+    });
 
-    $('btnStopInboxRobot').onclick = () => {
+    on('btnStopInboxRobot', 'click', () => {
       if (ST.inboxAbort) ST.inboxAbort.abort();
       ST.inboxRunning = false;
-      $('btnStopInboxRobot').style.display = 'none';
-      $('btnStartInboxRobot').disabled = false;
-      $('inboxProgressBadge').textContent = '⏹ Остановлено';
-    };
+      if ($('btnStopInboxRobot')) $('btnStopInboxRobot').style.display = 'none';
+      if ($('btnStartInboxRobot')) $('btnStartInboxRobot').disabled = false;
+      if ($('inboxProgressBadge')) $('inboxProgressBadge').textContent = '⏹ Остановлено';
+    });
 
-    $('btnStartInboxRobot').onclick = runInboxConveyor;
+    on('btnStartInboxRobot', 'click', runInboxConveyor);
   }
 
   async function runInboxConveyor() {
@@ -342,8 +351,8 @@
 
     ST.inboxRunning = true;
     ST.inboxAbort = new AbortController();
-    startBtn.disabled = true;
-    stopBtn.style.display = 'inline-flex';
+    if (startBtn) startBtn.disabled = true;
+    if (stopBtn) stopBtn.style.display = 'inline-flex';
     log.textContent = `🚀 Запуск экономного ИИ-Библиотекаря для ${selectedPaths.length} файлов…\n\n`;
 
     const u = GH.activeUniv;
@@ -354,7 +363,7 @@
       if (ST.inboxAbort.signal.aborted) break;
       const filePath = selectedPaths[i];
       const fileName = filePath.split('/').pop();
-      badge.textContent = `Файл ${i + 1} из ${selectedPaths.length}: ${fileName}`;
+      if (badge) badge.textContent = `Файл ${i + 1} из ${selectedPaths.length}: ${fileName}`;
       log.textContent += `----------------------------------------\n📄 [${i + 1}/${selectedPaths.length}] Читаю: ${fileName}\n`;
       log.scrollTop = log.scrollHeight;
 
@@ -413,9 +422,9 @@
 
     ST.inboxRunning = false;
     ST.inboxAbort = null;
-    startBtn.disabled = false;
-    stopBtn.style.display = 'none';
-    badge.textContent = '✅ Конвейер завершён';
+    if (startBtn) startBtn.disabled = false;
+    if (stopBtn) stopBtn.style.display = 'none';
+    if (badge) badge.textContent = '✅ Конвейер завершён';
     await ghApi.syncTree();
     refreshSelectors();
     log.textContent += `\n🎉 Пакетная обработка завершена! Разобрано: ${processedCount}.`;
@@ -424,29 +433,33 @@
   function refreshSelectors() {
     const u = GH.activeUniv;
     const uSel = $('selUniverse');
-    uSel.innerHTML = GH.universes.map(x => `<option value="${esc(x)}" ${x === u ? 'selected' : ''}>🌌 ${esc(x.replace(/^\d+_/, ''))}</option>`).join('');
+    if (uSel) uSel.innerHTML = GH.universes.map(x => `<option value="${esc(x)}" ${x === u ? 'selected' : ''}>🌌 ${esc(x.replace(/^\d+_/, ''))}</option>`).join('');
 
     const worlds = GH.tree.filter(f => f.path.startsWith(`${u}/02_Сектора_и_Миры/`) && f.path.endsWith('_index.md'));
-    $('selWorld').innerHTML = '<option value="">— Все миры Вселенной —</option>' +
-      worlds.map(w => {
-        const label = w.path.replace(`${u}/02_Сектора_и_Миры/`, '').replace('/_index.md', '').replace(/\//g, ' → ');
-        return `<option value="${esc(w.path)}">${esc(label)}</option>`;
-      }).join('');
+    if ($('selWorld')) {
+      $('selWorld').innerHTML = '<option value="">— Все миры Вселенной —</option>' +
+        worlds.map(w => {
+          const label = w.path.replace(`${u}/02_Сектора_и_Миры/`, '').replace('/_index.md', '').replace(/\//g, ' → ');
+          return `<option value="${esc(w.path)}">${esc(label)}</option>`;
+        }).join('');
+    }
 
     const chars = GH.tree.filter(f => f.path.startsWith(`${u}/03_Персонажи_и_Варианты/`) && (f.path.endsWith('_index.md') || f.path.split('/').length === 3));
     const charOpts = chars.map(c => {
       const name = c.path.replace(`${u}/03_Персонажи_и_Варианты/`, '').replace('/_index.md', '').replace(/\.md$/, '');
       return `<option value="${esc(c.path)}">👤 ${esc(name)}</option>`;
     }).join('');
-    $('selChar').innerHTML = '<option value="">— Без привязки к герою —</option>' + charOpts;
-    $('selChar2').innerHTML = '<option value="">— Один герой —</option>' + charOpts;
+    if ($('selChar')) $('selChar').innerHTML = '<option value="">— Без привязки к герою —</option>' + charOpts;
+    if ($('selChar2')) $('selChar2').innerHTML = '<option value="">— Один герой —</option>' + charOpts;
 
     const books = GH.tree.filter(f => (f.path.startsWith(`${u}/05_Книги_и_Рукописи/`) || f.path.startsWith(`${u}/08_Книги_и_Рукописи/`)) && f.path.endsWith('_index.md'));
-    $('selBook').innerHTML = '<option value="">— Без привязки к книге —</option>' +
-      books.map(b => {
-        const name = b.path.replace(/^[^/]+\/\d+_Книги_и_Рукописи\//, '').replace('/_index.md', '');
-        return `<option value="${esc(b.path)}">📖 ${esc(name)}</option>`;
-      }).join('');
+    if ($('selBook')) {
+      $('selBook').innerHTML = '<option value="">— Без привязки к книге —</option>' +
+        books.map(b => {
+          const name = b.path.replace(/^[^/]+\/\d+_Книги_и_Рукописи\//, '').replace('/_index.md', '');
+          return `<option value="${esc(b.path)}">📖 ${esc(name)}</option>`;
+        }).join('');
+    }
 
     renderInspector();
     renderContextPills();
@@ -454,6 +467,7 @@
 
   function renderInspector() {
     const box = $('inspList');
+    if (!box) return;
     const u = GH.activeUniv;
     const mdFiles = GH.tree.filter(f => f.path.startsWith(u + '/') && f.path.endsWith('.md'));
     box.innerHTML = `<div style="font-size:11.5px;color:var(--txt2)">Отметьте файлы, которые ИИ держит в памяти:</div>`;
@@ -483,14 +497,16 @@
   }
 
   function renderChatList() {
-    $('chatList').innerHTML = ST.chats.map(c => `
+    const box = $('chatList');
+    if (!box) return;
+    box.innerHTML = ST.chats.map(c => `
       <div class="ci ${c.id === ST.activeChatId ? 'on' : ''}" data-id="${c.id}">
         <span class="ct">${esc(c.title)}</span>
         <button class="del" data-exp="${c.id}" title="Скачать чат (.md)">↓</button>
         <button class="del" data-del="${c.id}" title="Удалить">✕</button>
       </div>
     `).join('');
-    $('chatList').querySelectorAll('.ci').forEach(el => {
+    box.querySelectorAll('.ci').forEach(el => {
       el.onclick = e => {
         if (e.target.dataset.exp) {
           const c = ST.chats.find(x => x.id === e.target.dataset.exp);
@@ -538,6 +554,7 @@
 
   function renderMessages() {
     const box = $('chatInner');
+    if (!box) return;
     const chat = ST.chats.find(c => c.id === ST.activeChatId);
     if (!chat || !chat.msgs.length) {
       const inboxCount = GH.tree.filter(f => f.path.includes('00_Inbox_Входящие/') && f.path.endsWith('.md') && !f.path.endsWith('README.md')).length;
@@ -648,7 +665,7 @@
           if (avail.length > 1) {
             const nextM = avail.find(x => x.label !== m.speaker) || avail[0];
             AI.selected = nextM.id;
-            $('modelSelect').value = nextM.id;
+            if ($('modelSelect')) $('modelSelect').value = nextM.id;
             toast(`Переключено на ${nextM.label} для второго мнения!`);
           }
           $('chatInput').value = prevUser.content;
@@ -687,13 +704,14 @@
       }
       box.appendChild(row);
     });
-    $('chatScroll').scrollTop = $('chatScroll').scrollHeight;
+    if ($('chatScroll')) $('chatScroll').scrollTop = $('chatScroll').scrollHeight;
   }
 
   function formatRichText(txt) {
-    const codeRe = new RegExp('```([\\s\(\S\)]*?)```', 'g');
-    return esc(txt)
-      .replace(codeRe, '<pre>$1</pre>')
+    const bt = String.fromCharCode(96, 96, 96);
+    const parts = esc(txt).split(bt);
+    const html = parts.map((chunk, i) => (i % 2 === 1 ? `<pre>${chunk.replace(/^\w+\n/, '')}</pre>` : chunk)).join('');
+    return html
       .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
       .replace(/^###\s+(.*)$/gm, '<h3>$1</h3>')
       .replace(/^##\s+(.*)$/gm, '<h2>$1</h2>')
@@ -703,6 +721,7 @@
   function setBusyState(isBusy) {
     ST.busy = isBusy;
     const btn = $('btnSend');
+    if (!btn) return;
     if (isBusy) {
       btn.textContent = '⏹';
       btn.style.background = 'var(--bad)';
@@ -720,12 +739,13 @@
       return;
     }
     const inp = $('chatInput');
+    if (!inp) return;
     const text = inp.value.trim();
     if (!text) return;
     inp.value = '';
     $('slashMenu')?.classList.remove('on');
     localStorage.removeItem('omni.draft_input');
-    $('inputCounter').textContent = '0 сл.';
+    if ($('inputCounter')) $('inputCounter').textContent = '0 сл.';
 
     const detected = aiRouter.detectCommand(text);
     if (detected?.forceMode) setMode(detected.forceMode);
@@ -758,10 +778,10 @@
       const ctx = await studioTools.buildSmartContext({
         mode: ST.mode,
         userText: text,
-        worldPath: $('selWorld').value,
-        charFolder: $('selChar').value,
-        charFolder2: $('selChar2').value,
-        bookFolder: $('selBook').value,
+        worldPath: $('selWorld')?.value || '',
+        charFolder: $('selChar')?.value || '',
+        charFolder2: $('selChar2')?.value || '',
+        bookFolder: $('selBook')?.value || '',
         extraFiles: Array.from(ST.extraContext)
       });
 
@@ -827,6 +847,7 @@
   async function renderGraphView() {
     const canvas = $('graphCanvas');
     const details = $('graphDetails');
+    if (!canvas || !details) return;
     canvas.innerHTML = '<div class="empty-msg">Строю интерактивный граф Вселенной…</div>';
 
     const data = await studioTools.buildGraphData();
@@ -905,6 +926,7 @@
 
   async function renderSketches() {
     const grid = $('sketchGrid');
+    if (!grid) return;
     const u = GH.activeUniv;
     const files = GH.tree.filter(f => f.path.startsWith(`${u}/07_Мастерская_Набросков/`) && f.path.endsWith('.md'));
     if (!files.length) {
@@ -933,7 +955,7 @@
     });
     grid.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { setView('files'); openFileInEditor(b.dataset.open); });
     grid.querySelectorAll('[data-promote]').forEach(b => b.onclick = async () => {
-      const book = $('selBook').value;
+      const book = $('selBook')?.value;
       if (!book) { toast('Сначала выберите Активную Книгу в левой панели!'); return; }
       const src = await ghApi.readFile(b.dataset.promote);
       const name = b.dataset.promote.split('/').pop();
@@ -945,6 +967,7 @@
 
   async function renderCards() {
     const grid = $('cardsGrid');
+    if (!grid) return;
     const u = GH.activeUniv;
     const chars = GH.tree.filter(f => f.path.startsWith(`${u}/03_Персонажи_и_Варианты/`) && (f.path.endsWith('_index.md') || f.path.split('/').length === 3));
     if (!chars.length) {
@@ -967,7 +990,7 @@
         </div>
       `;
       card.querySelector('[data-rp]').onclick = () => {
-        $('selChar').value = c.path;
+        if ($('selChar')) $('selChar').value = c.path;
         setMode('rp');
         setView('chat');
         renderContextPills();
@@ -980,7 +1003,8 @@
 
   function renderFileTree() {
     const treeBox = $('fTree');
-    const q = $('fSearch').value.trim().toLowerCase();
+    if (!treeBox) return;
+    const q = ($('fSearch')?.value || '').trim().toLowerCase();
     const all = GH.tree.filter(f => (!GH.shieldOn || !ghApi.isSpoilerPath(f.path)) && (!q || f.path.toLowerCase().includes(q)));
     const pinned = all.filter(f => ST.pinnedFiles.has(f.path));
     const regular = all.filter(f => !ST.pinnedFiles.has(f.path));
@@ -1013,6 +1037,7 @@
 
   async function openFileInEditor(path) {
     const main = $('fMain');
+    if (!main) return;
     main.innerHTML = '<div class="empty-msg">Загрузка файла с GitHub…</div>';
     try {
       const f = await ghApi.readFile(path, true);
@@ -1049,6 +1074,7 @@
       const runNightWatch = () => {
         const warns = studioTools.nightWatchCheck(area.value);
         const bar = $('nightWatchBar');
+        if (!bar) return;
         if (warns.length) {
           bar.style.display = 'block';
           bar.textContent = `🛡 Ночной сторож: ${warns.join(' · ')}`;
@@ -1059,16 +1085,16 @@
       runNightWatch();
 
       area.oninput = () => {
-        $('edWordCount').textContent = `${countWords(area.value)} сл.`;
+        if ($('edWordCount')) $('edWordCount').textContent = `${countWords(area.value)} сл.`;
         runNightWatch();
       };
 
-      $('btnTypo').onclick = () => {
+      on('btnTypo', 'click', () => {
         area.value = studioTools.typographText(area.value);
         toast('✨ Типографика применена (— и «ёлочки»)');
-      };
+      });
 
-      $('btnReader').onclick = () => {
+      on('btnReader', 'click', () => {
         const ov = document.createElement('div');
         ov.className = 'reader-overlay';
         ov.innerHTML = `
@@ -1080,25 +1106,25 @@
         `;
         document.body.appendChild(ov);
         ov.querySelector('#closeReader').onclick = () => ov.remove();
-      };
+      });
 
-      $('btnDual').onclick = () => {
+      on('btnDual', 'click', () => {
         ST.dualMode = !ST.dualMode;
-        $('edSplitBox').classList.toggle('dual', ST.dualMode);
-        $('edRefPane').style.display = ST.dualMode ? 'flex' : 'none';
-      };
+        $('edSplitBox')?.classList.toggle('dual', ST.dualMode);
+        if ($('edRefPane')) $('edRefPane').style.display = ST.dualMode ? 'flex' : 'none';
+      });
 
-      $('selRefFile').onchange = async function () {
-        $('refContent').textContent = 'Загрузка…';
+      on('selRefFile', 'change', async function () {
+        if ($('refContent')) $('refContent').textContent = 'Загрузка…';
         const rf = await ghApi.readFile(this.value).catch(() => ({ text: 'Ошибка чтения' }));
-        $('refContent').textContent = rf.text;
-      };
+        if ($('refContent')) $('refContent').textContent = rf.text;
+      });
 
-      $('btnSnap').onclick = () => {
+      on('btnSnap', 'click', () => {
         ST.snapshots[path] = { time: new Date().toLocaleTimeString('ru-RU'), text: area.value };
         localStorage.setItem('omni.snapshots', JSON.stringify(ST.snapshots));
         toast('📸 Снимок текущей версии сохранён!');
-      };
+      });
 
       const saveFn = async () => {
         runNightWatch();
@@ -1107,47 +1133,48 @@
           toast('✅ Сохранено и закоммичено в GitHub!');
         } catch (e) { toast(`❌ ${e.message}`); }
       };
-      $('btnFileSave').onclick = saveFn;
-      $('btnFileArchive').onclick = async () => {
+      on('btnFileSave', 'click', saveFn);
+      on('btnFileArchive', 'click', async () => {
         if (!confirm(`Перенести «${path}» в Кладбище Вырезанного?`)) return;
         const name = path.split('/').pop();
         await ghApi.writeFile(`${GH.activeUniv}/07_Мастерская_Набросков/04_Кладбище_Вырезанного/${name}`, area.value, `В вырезанное: ${name}`);
         await ghApi.writeFile(path, '[ПЕРЕНЕСЕНО В ВЫРЕЗАННОЕ — МОЖНО УДАЛИТЬ]', `Очистка ${path}`);
         toast('Перенесено в Кладбище Вырезанного!');
         renderFileTree();
-      };
+      });
       area.onkeydown = e => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
           e.preventDefault();
           saveFn();
         }
       };
-      $('btnFileHist').onclick = async () => {
+      on('btnFileHist', 'click', async () => {
         const commits = await ghApi.getFileHistory(path);
         const snapHtml = ST.snapshots[path]
           ? `<div style="padding:8px;background:var(--accent-soft);border-radius:8px;margin-bottom:8px;font-size:12px">📸 Есть локальный снимок от <b>${ST.snapshots[path].time}</b> <button class="btn" id="btnRestoreSnap" style="margin-left:8px">Восстановить снимок</button></div>`
           : '';
-        $('histBox').innerHTML = snapHtml + '<h4>Последние коммиты Git:</h4>' + commits.map(c =>
-          `<div style="font-size:12px;padding:6px 0;border-bottom:1px solid var(--line)">
-            <b>${new Date(c.commit.author.date).toLocaleString('ru-RU')}</b> — ${esc(c.commit.message)}
-          </div>`
-        ).join('');
-        if ($('btnRestoreSnap')) {
-          $('btnRestoreSnap').onclick = () => {
+        if ($('histBox')) {
+          $('histBox').innerHTML = snapHtml + '<h4>Последние коммиты Git:</h4>' + commits.map(c =>
+            `<div style="font-size:12px;padding:6px 0;border-bottom:1px solid var(--line)">
+              <b>${new Date(c.commit.author.date).toLocaleString('ru-RU')}</b> — ${esc(c.commit.message)}
+            </div>`
+          ).join('');
+          on('btnRestoreSnap', 'click', () => {
             area.value = ST.snapshots[path].text;
             toast('Снимок восстановлен в редактор!');
-          };
+          });
         }
-      };
+      });
     } catch (e) { main.innerHTML = `<div class="empty-msg">Ошибка: ${esc(e.message)}</div>`; }
   }
 
   async function renderBooksView() {
     const u = GH.activeUniv;
     const books = GH.tree.filter(f => (f.path.startsWith(`${u}/05_Книги_и_Рукописи/`) || f.path.startsWith(`${u}/08_Книги_и_Рукописи/`)) && f.path.endsWith('_index.md'));
-    $('bookFolder').innerHTML = books.map(b => `<option value="${esc(b.path.replace('/_index.md', ''))}">${esc(b.path.replace('/_index.md', ''))}</option>`).join('');
+    if ($('bookFolder')) $('bookFolder').innerHTML = books.map(b => `<option value="${esc(b.path.replace('/_index.md', ''))}">${esc(b.path.replace('/_index.md', ''))}</option>`).join('');
 
     const statsGrid = $('booksStatsGrid');
+    if (!statsGrid) return;
     statsGrid.innerHTML = '<div style="font-size:12px;color:var(--txt3)">Подсчитываю объём глав…</div>';
     const stats = await studioTools.getBooksStats();
     statsGrid.innerHTML = stats.length ? stats.map(s => `
@@ -1165,6 +1192,9 @@
   }
 
   function init() {
+    if (ST.initialized) return;
+    ST.initialized = true;
+
     applyTheme(ST.theme);
     ghApi.loadCfg();
     loadChats();
@@ -1172,27 +1202,27 @@
     try { AI.pool = JSON.parse(localStorage.getItem('omni.keypool_list') || '[]'); } catch (e) { AI.pool = []; }
     try { AI.roleModels = JSON.parse(localStorage.getItem('omni.role_models') || '{}'); } catch (e) { AI.roleModels = {}; }
 
-    $('cfgRepo').value = GH.cfg.repo || 'fdstory/creative-vault';
-    $('cfgGhToken').value = GH.cfg.token || '';
-    $('cfgBranch').value = GH.cfg.branch || 'main';
+    if ($('cfgRepo')) $('cfgRepo').value = GH.cfg.repo || 'fdstory/creative-vault';
+    if ($('cfgGhToken')) $('cfgGhToken').value = GH.cfg.token || '';
+    if ($('cfgBranch')) $('cfgBranch').value = GH.cfg.branch || 'main';
     renderKeysUI();
 
     const savedDraft = localStorage.getItem('omni.draft_input');
-    if (savedDraft) {
+    if (savedDraft && $('chatInput')) {
       $('chatInput').value = savedDraft;
-      $('inputCounter').textContent = `${countWords(savedDraft)} сл.`;
+      if ($('inputCounter')) $('inputCounter').textContent = `${countWords(savedDraft)} сл.`;
     }
 
-    $('tabs').onclick = e => { const b = e.target.closest('.tab'); if (b) setView(b.dataset.v); };
-    $('modeBox').onclick = e => { const b = e.target.closest('.m-btn'); if (b) setMode(b.dataset.m); };
-    $('btnNewChat').onclick = newChat;
-    $('btnSend').onclick = sendMessage;
-    $('chatInput').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
-    $('chatInput').oninput = function () {
+    on('tabs', 'click', e => { const b = e.target.closest('.tab'); if (b) setView(b.dataset.v); });
+    on('modeBox', 'click', e => { const b = e.target.closest('.m-btn'); if (b) setMode(b.dataset.m); });
+    on('btnNewChat', 'click', newChat);
+    on('btnSend', 'click', sendMessage);
+    on('chatInput', 'keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+    on('chatInput', 'input', function () {
       localStorage.setItem('omni.draft_input', this.value);
-      $('inputCounter').textContent = `${countWords(this.value)} сл.`;
+      if ($('inputCounter')) $('inputCounter').textContent = `${countWords(this.value)} сл.`;
       handleSlashMenu(this.value);
-    };
+    });
 
     window.addEventListener('keydown', e => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -1202,26 +1232,26 @@
       }
     });
 
-    $('btnQuickIdea').onclick = () => {
-      $('quickIdeaText').value = '';
-      $('ideaModal').style.display = 'flex';
-      $('quickIdeaText').focus();
-    };
-    $('btnCancelIdea').onclick = () => { $('ideaModal').style.display = 'none'; };
-    $('btnSaveIdea').onclick = async () => {
-      const txt = $('quickIdeaText').value.trim();
+    on('btnQuickIdea', 'click', () => {
+      if ($('quickIdeaText')) $('quickIdeaText').value = '';
+      if ($('ideaModal')) $('ideaModal').style.display = 'flex';
+      $('quickIdeaText')?.focus();
+    });
+    on('btnCancelIdea', 'click', () => { if ($('ideaModal')) $('ideaModal').style.display = 'none'; });
+    on('btnSaveIdea', 'click', async () => {
+      const txt = $('quickIdeaText')?.value.trim();
       if (!txt) return;
       const p = `00_Издательство_и_Межмирье/00_Inbox_Входящие/Идея_${Date.now()}.md`;
       await ghApi.writeFile(p, `# Быстрая заметка (${new Date().toLocaleString('ru-RU')})\n\n${txt}\n`, 'Быстрая заметка на ходу');
-      $('ideaModal').style.display = 'none';
+      if ($('ideaModal')) $('ideaModal').style.display = 'none';
       toast('⚡ Заметка отправлена в Inbox!');
-    };
+    });
 
-    $('btnSprint').onclick = () => {
+    on('btnSprint', 'click', () => {
       if (ST.sprintTimer) {
         clearInterval(ST.sprintTimer);
         ST.sprintTimer = null;
-        $('btnSprint').textContent = '⏱ Спринт';
+        if ($('btnSprint')) $('btnSprint').textContent = '⏱ Спринт';
         toast('Спринт остановлен');
         return;
       }
@@ -1231,34 +1261,34 @@
         ST.sprintLeft--;
         const m = String(Math.floor(ST.sprintLeft / 60)).padStart(2, '0');
         const s = String(ST.sprintLeft % 60).padStart(2, '0');
-        $('btnSprint').textContent = `⏱ ${m}:${s}`;
+        if ($('btnSprint')) $('btnSprint').textContent = `⏱ ${m}:${s}`;
         if (ST.sprintLeft <= 0) {
           clearInterval(ST.sprintTimer);
           ST.sprintTimer = null;
-          $('btnSprint').textContent = '⏱ Спринт';
+          if ($('btnSprint')) $('btnSprint').textContent = '⏱ Спринт';
           toast('🎉 Спринт завершён! Отличная работа!');
         }
       }, 1000);
-    };
+    });
 
-    $('btnRefreshGraph').onclick = renderGraphView;
-    $('btnEditMatrix').onclick = () => { setView('files'); openFileInEditor(`${GH.activeUniv}/00_Ядро_и_Память/Матрица_Связей.md`); };
-    $('btnEditTimeline').onclick = () => { setView('files'); openFileInEditor(`${GH.activeUniv}/00_Ядро_и_Память/Таймлайн.md`); };
+    on('btnRefreshGraph', 'click', renderGraphView);
+    on('btnEditMatrix', 'click', () => { setView('files'); openFileInEditor(`${GH.activeUniv}/00_Ядро_и_Память/Матрица_Связей.md`); });
+    on('btnEditTimeline', 'click', () => { setView('files'); openFileInEditor(`${GH.activeUniv}/00_Ядро_и_Память/Таймлайн.md`); });
 
-    $('btnStitchSketches').onclick = () => {
+    on('btnStitchSketches', 'click', () => {
       const paths = Array.from(ST.selectedSketches);
       if (paths.length < 2) { toast('Отметьте галочками минимум 2 наброска!'); return; }
       ST.extraContext = new Set([...ST.extraContext, ...paths]);
       setMode('writer');
       setView('chat');
       renderContextPills();
-      $('chatInput').value = 'Сшей прикреплённые наброски в единую связную главу: выровняй стыки, время суток и сохрани единый стиль.';
+      if ($('chatInput')) $('chatInput').value = 'Сшей прикреплённые наброски в единую связную главу: выровняй стыки, время суток и сохрани единый стиль.';
       sendMessage();
-    };
+    });
 
-    $('btnGlobalReplace').onclick = async () => {
-      const f = $('repFind').value.trim();
-      const w = $('repWith').value.trim();
+    on('btnGlobalReplace', 'click', async () => {
+      const f = $('repFind')?.value.trim();
+      const w = $('repWith')?.value.trim();
       if (!f) { toast('Введите искомый текст!'); return; }
       if (!confirm(`Заменить «${f}» на «${w}» во всех файлах активной Вселенной?`)) return;
       try {
@@ -1266,9 +1296,9 @@
         await ghApi.syncTree();
         toast(`✅ Заменено совпадений: ${res.totalHits} (в ${res.changedFiles} файлах)`);
       } catch (err) { toast(`❌ ${err.message}`); }
-    };
+    });
 
-    $('btnFullBackup').onclick = async () => {
+    on('btnFullBackup', 'click', async () => {
       toast('📦 Собираю полный бэкап Вселенной…');
       try {
         const b = await studioTools.exportFullUniverseBackup();
@@ -1278,65 +1308,69 @@
         a.click();
         toast(`✅ Бэкап ${b.filename} скачан!`);
       } catch (err) { toast(`❌ ${err.message}`); }
-    };
+    });
 
-    $('modelSelect').onchange = function () { AI.selected = this.value; };
-    $('selUniverse').onchange = function () { GH.activeUniv = this.value; refreshSelectors(); toast(`Вселенная: ${this.value}`); };
-    $('selWorld').onchange = renderContextPills;
-    $('selChar').onchange = renderContextPills;
-    $('selChar2').onchange = renderContextPills;
-    $('selBook').onchange = renderContextPills;
+    on('modelSelect', 'change', function () { AI.selected = this.value; });
+    on('selUniverse', 'change', function () { GH.activeUniv = this.value; refreshSelectors(); toast(`Вселенная: ${this.value}`); });
+    on('selWorld', 'change', renderContextPills);
+    on('selChar', 'change', renderContextPills);
+    on('selChar2', 'change', renderContextPills);
+    on('selBook', 'change', renderContextPills);
 
-    $('shieldToggle').onclick = () => {
+    on('shieldToggle', 'click', () => {
       GH.shieldOn = !GH.shieldOn;
-      $('shieldSw').classList.toggle('on', GH.shieldOn);
-      $('shieldToggle').classList.toggle('off', !GH.shieldOn);
-      $('shieldTxt').textContent = GH.shieldOn ? '🙈 Щит спойлеров: ВКЛ' : '👁 Режим Демиурга (Спойлеры)';
+      $('shieldSw')?.classList.toggle('on', GH.shieldOn);
+      $('shieldToggle')?.classList.toggle('off', !GH.shieldOn);
+      if ($('shieldTxt')) $('shieldTxt').textContent = GH.shieldOn ? '🙈 Щит спойлеров: ВКЛ' : '👁 Режим Демиурга (Спойлеры)';
       renderInspector();
-    };
+    });
 
-    $('btnTheme').onclick = () => {
+    on('btnTheme', 'click', () => {
       const order = ['dark', 'light', 'sepia'];
       applyTheme(order[(order.indexOf(ST.theme) + 1) % order.length]);
-    };
-    $('btnInspector').onclick = () => $('app').classList.toggle('insp-open');
-    $('btnCloseInsp').onclick = () => $('app').classList.remove('insp-open');
-    $('btnMenu').onclick = () => $('side').classList.toggle('open');
-    if ($('btnLock')) $('btnLock').onclick = () => window.vaultLock && window.vaultLock.lockNow();
+    });
+    on('btnInspector', 'click', () => $('app')?.classList.toggle('insp-open'));
+    on('btnCloseInsp', 'click', () => $('app')?.classList.remove('insp-open'));
+    on('btnMenu', 'click', () => $('side')?.classList.toggle('open'));
+    on('btnLock', 'click', () => window.vaultLock && window.vaultLock.lockNow());
 
-    $('btnAddKeyModal').onclick = () => {
-      $('newKeyLabel').value = '';
-      $('newKeyVal').value = '';
-      $('keyModal').style.display = 'flex';
-      $('newKeyVal').focus();
-    };
-    $('btnCancelKey').onclick = () => { $('keyModal').style.display = 'none'; };
-    $('btnConfirmKey').onclick = () => {
-      const prov = $('newKeyProv').value;
-      const label = $('newKeyLabel').value.trim();
-      const key = $('newKeyVal').value.trim();
+    on('btnAddKeyModal', 'click', () => {
+      if ($('newKeyLabel')) $('newKeyLabel').value = '';
+      if ($('newKeyVal')) $('newKeyVal').value = '';
+      if ($('keyModal')) $('keyModal').style.display = 'flex';
+      $('newKeyVal')?.focus();
+    });
+    on('btnCancelKey', 'click', () => { if ($('keyModal')) $('keyModal').style.display = 'none'; });
+    on('btnConfirmKey', 'click', () => {
+      const prov = $('newKeyProv')?.value || 'gem';
+      const label = $('newKeyLabel')?.value.trim() || '';
+      const key = $('newKeyVal')?.value.trim() || '';
       if (!key) { toast('Вставьте сам ключ!'); return; }
       AI.pool.push({ id: 'k_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), prov, label, key });
       localStorage.setItem('omni.keypool_list', JSON.stringify(AI.pool));
-      $('keyModal').style.display = 'none';
+      if ($('keyModal')) $('keyModal').style.display = 'none';
       renderKeysUI();
       toast('Ключ добавлен! Нажмите «💾 Сохранить и зашифровать всё».');
-    };
+    });
 
-    $('btnSaveCfg').onclick = async () => {
-      const repoClean = $('cfgRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/$/, '');
-      const tokenClean = $('cfgGhToken').value.trim();
-      const branchClean = $('cfgBranch').value.trim() || 'main';
+    on('btnSaveCfg', 'click', async () => {
+      const repoClean = ($('cfgRepo')?.value || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/$/, '');
+      const tokenClean = ($('cfgGhToken')?.value || '').trim();
+      const branchClean = ($('cfgBranch')?.value || '').trim() || 'main';
       ghApi.saveCfg({ repo: repoClean, token: tokenClean, branch: branchClean });
       localStorage.setItem('omni.keypool_list', JSON.stringify(AI.pool));
       localStorage.setItem('omni.role_models', JSON.stringify(AI.roleModels));
       if (window.vaultLock) await window.vaultLock.saveEncryptedVault();
       await connectVault();
-    };
+    });
 
-    $('btnExportKeys').onclick = () => {
+    on('btnExportKeys', 'click', () => {
       const bundle = {
-        gh: { repo: $('cfgRepo').value.trim(), token: $('cfgGhToken').value.trim(), branch: $('cfgBranch').value.trim() || 'main' },
+        gh: {
+          repo: ($('cfgRepo')?.value || '').trim(),
+          token: ($('cfgGhToken')?.value || '').trim(),
+          branch: ($('cfgBranch')?.value || '').trim() || 'main'
+        },
         keypool_list: AI.pool,
         role_models: AI.roleModels
       };
@@ -1345,19 +1379,19 @@
       a.download = 'omni-keys.json';
       a.click();
       toast('Файл omni-keys.json скачан!');
-    };
+    });
 
-    $('btnImportKeys').onclick = () => $('fileKeysPick').click();
-    $('fileKeysPick').onchange = async e => {
+    on('btnImportKeys', 'click', () => $('fileKeysPick')?.click());
+    on('fileKeysPick', 'change', async e => {
       const f = e.target.files[0];
       if (!f) return;
       try {
         const data = JSON.parse(await f.text());
         if (data.gh) {
           ghApi.saveCfg(data.gh);
-          $('cfgRepo').value = data.gh.repo || '';
-          $('cfgGhToken').value = data.gh.token || '';
-          $('cfgBranch').value = data.gh.branch || 'main';
+          if ($('cfgRepo')) $('cfgRepo').value = data.gh.repo || '';
+          if ($('cfgGhToken')) $('cfgGhToken').value = data.gh.token || '';
+          if ($('cfgBranch')) $('cfgBranch').value = data.gh.branch || 'main';
         }
         if (Array.isArray(data.keypool_list)) {
           AI.pool = data.keypool_list;
@@ -1372,27 +1406,27 @@
         await connectVault();
         toast('Все ключи и ролевые настройки загружены!');
       } catch (err) { toast('Ошибка чтения файла ключей'); }
-    };
+    });
 
-    $('btnSync').onclick = connectVault;
-    $('btnScaffold').onclick = async () => {
+    on('btnSync', 'click', connectVault);
+    on('btnScaffold', 'click', async () => {
       toast('Создаю базовые системные файлы…');
       const n = await ghApi.scaffoldBaseFiles();
       await connectVault();
       toast(`Создано файлов: ${n}`);
-    };
+    });
 
-    $('btnNewSketch').onclick = async () => {
-      const title = $('skTitle').value.trim() || `Набросок_${Date.now()}`;
-      const folder = $('skType').value;
+    on('btnNewSketch', 'click', async () => {
+      const title = ($('skTitle')?.value || '').trim() || `Набросок_${Date.now()}`;
+      const folder = $('skType')?.value || '02_Сырые_Сцены_и_Диалоги';
       const path = `${GH.activeUniv}/07_Мастерская_Набросков/${folder}/${title.replace(/\s+/g, '_')}.md`;
       await ghApi.writeFile(path, `---\ntitle: ${title}\ntype: набросок\nstatus: идея\n---\n\n# ${title}\n\n`, 'Новый набросок');
-      $('skTitle').value = '';
+      if ($('skTitle')) $('skTitle').value = '';
       renderSketches();
       toast('Набросок создан!');
-    };
+    });
 
-    $('btnCreateChar').onclick = async () => {
+    on('btnCreateChar', 'click', async () => {
       const name = prompt('Введите имя нового персонажа:');
       if (!name) return;
       const slug = name.trim().replace(/\s+/g, '_');
@@ -1404,9 +1438,9 @@
       refreshSelectors();
       renderCards();
       toast(`Папка персонажа «${name}» создана!`);
-    };
+    });
 
-    $('btnAddFile').onclick = async () => {
+    on('btnAddFile', 'click', async () => {
       const p = prompt(`Путь нового файла внутри ${GH.activeUniv}/:`, '00_Ядро_и_Память/Новая_Заметка.md');
       if (!p) return;
       const full = `${GH.activeUniv}/${p}`;
@@ -1414,17 +1448,19 @@
       await ghApi.syncTree();
       renderFileTree();
       openFileInEditor(full);
-    };
+    });
 
-    $('fSearch').oninput = renderFileTree;
-    $('btnRunDiag').onclick = async () => {
-      $('diagOut').style.display = 'block';
-      $('diagOut').textContent = 'Проверяю базу…';
-      $('diagOut').textContent = await studioTools.runDiagnostics();
-    };
+    on('fSearch', 'input', renderFileTree);
+    on('btnRunDiag', 'click', async () => {
+      if ($('diagOut')) {
+        $('diagOut').style.display = 'block';
+        $('diagOut').textContent = 'Проверяю базу…';
+        $('diagOut').textContent = await studioTools.runDiagnostics();
+      }
+    });
 
-    $('btnBuildFb2').onclick = () => downloadCompiledBook('fb2');
-    $('btnBuildMd').onclick = () => downloadCompiledBook('md');
+    on('btnBuildFb2', 'click', () => downloadCompiledBook('fb2'));
+    on('btnBuildMd', 'click', () => downloadCompiledBook('md'));
 
     if (!ST.chats.length) newChat();
     else {
@@ -1439,8 +1475,8 @@
 
   async function downloadCompiledBook(fmt) {
     try {
-      const folder = $('bookFolder').value;
-      const title = $('bookTitle').value.trim() || 'Книга_Аларти';
+      const folder = $('bookFolder')?.value;
+      const title = ($('bookTitle')?.value || '').trim() || 'Книга_Аларти';
       const cleanBeta = $('chkBetaClean')?.checked ?? true;
       const res = await studioTools.compileBook(folder, title, fmt, cleanBeta);
       const a = document.createElement('a');
@@ -1453,15 +1489,15 @@
 
   async function connectVault() {
     try {
-      $('ghStat').textContent = 'Подключение…';
+      if ($('ghStat')) $('ghStat').textContent = 'Подключение…';
       await ghApi.syncTree();
-      $('ghDot').className = 'dot ok';
-      $('ghStat').textContent = `${GH.cfg.repo} (${GH.tree.length} файлов)`;
+      if ($('ghDot')) $('ghDot').className = 'dot ok';
+      if ($('ghStat')) $('ghStat').textContent = `${GH.cfg.repo} (${GH.tree.length} файлов)`;
       refreshSelectors();
       toast('База успешно подключена!');
     } catch (e) {
-      $('ghDot').className = 'dot err';
-      $('ghStat').textContent = 'Ошибка подключения';
+      if ($('ghDot')) $('ghDot').className = 'dot err';
+      if ($('ghStat')) $('ghStat').textContent = 'Ошибка подключения';
       toast(`❌ ${e.message}`);
     }
   }
