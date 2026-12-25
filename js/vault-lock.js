@@ -83,7 +83,7 @@
     ov.innerHTML = `
       <div style="width:100%;max-width:380px;background:#141418;border:1px solid #2a2a33;border-radius:16px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.7)">
         <div style="width:42px;height:42px;border-radius:11px;background:linear-gradient(135deg,#7c5cfc,#a78bfa);display:grid;place-items:center;font-weight:700;font-size:20px;margin-bottom:14px">Ω</div>
-        <h2 style="font-size:18px;margin-bottom:6px">${hasVault ? 'Omniverse Studio Pro 2.2' : 'Создайте Мастер-пароль'}</h2>
+        <h2 style="font-size:18px;margin-bottom:6px">${hasVault ? 'Omniverse Studio Pro 2.3' : 'Создайте Мастер-пароль'}</h2>
         <p style="font-size:12.5px;color:#a1a1aa;margin-bottom:14px">${hasVault ? 'Введите ваш Мастер-пароль для доступа к ключам и Вселенной.' : 'Пароль зашифрует ваши API-ключи и токен GitHub в браузере.'}</p>
         <input id="omniPassInp" type="password" placeholder="Введите пароль…" style="width:100%;background:#1c1c22;border:1px solid #383844;border-radius:9px;padding:10px 12px;color:#fff;font-size:14px;outline:none;margin-bottom:10px">
         <div id="omniLockErr" style="color:#ef4444;font-size:12px;margin-bottom:10px;display:none"></div>
