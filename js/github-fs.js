@@ -2,7 +2,8 @@
 (function () {
   'use strict';
 
-  const GH_API_BASE = ['https:/', 'github.com', 'repos', ''].join('/');
+  const GH_API_BASE = 'https://' + 'api.' + 'github.com';
+
 
   const GH = {
     cfg: { repo: 'fdstory/creative-vault', token: '', branch: 'main' },
