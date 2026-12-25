@@ -1,17 +1,20 @@
-/** STUDIO-TOOLS · Инструменты ИИ-агента, Context Builder, Граф связей и Компилятор книг **/
+/** STUDIO-TOOLS · Интерактивный Граф Связей, Diff Было/Стало, Undo-журнал, Типографика, Глобальная замена **/
 (function () {
   'use strict';
 
-  /* ---------- 1. СПЕЦИФИКАЦИЯ ИНСТРУМЕНТОВ ДЛЯ ИИ-АГЕНТА ---------- */
+  const FORBIDDEN_RE = /(Арма|Мурей|Валтас|Камайн|Нитор)/i;
+
   const TOOLS_SPEC = [
     {
       type: 'function',
       function: {
         name: 'search_vault',
-        description: 'Поиск файлов и текста в активной Вселенной по ключевым словам или тегам.',
+        description: 'Поиск файлов и фрагментов текста по активной Вселенной и папке входящих.',
         parameters: {
           type: 'object',
-          properties: { query: { type: 'string', description: 'Поисковый запрос' } },
+          properties: {
+            query: { type: 'string', description: 'Ключевое слово, имя героя, сектора или имя папки' }
+          },
           required: ['query']
         }
       }
@@ -20,10 +23,12 @@
       type: 'function',
       function: {
         name: 'read_file',
-        description: 'Прочитать содержимое любого файла из базы по его пути.',
+        description: 'Прочитать содержимое файла из репозитория по точному пути.',
         parameters: {
           type: 'object',
-          properties: { path: { type: 'string', description: 'Полный путь к файлу в репозитории' } },
+          properties: {
+            path: { type: 'string', description: 'Путь к файлу от корня репозитория' }
+          },
           required: ['path']
         }
       }
@@ -32,13 +37,14 @@
       type: 'function',
       function: {
         name: 'replace_in_file',
-        description: 'Точечно заменить фрагмент текста в файле (для правки канона, анкет и глав).',
+        description: 'Точечная замена фрагмента текста в существующем файле канона или досье.',
         parameters: {
           type: 'object',
           properties: {
-            path: { type: 'string' },
-            old_text: { type: 'string', description: 'Точный старый фрагмент' },
-            new_text: { type: 'string', description: 'Новый текст' }
+            path: { type: 'string', description: 'Путь к файлу' },
+            old_text: { type: 'string', description: 'Точный исходный фрагмент (как было)' },
+            new_text: { type: 'string', description: 'Новый текст (как стало)' },
+            reason: { type: 'string', description: 'Причина правки для истории Git' }
           },
           required: ['path', 'old_text', 'new_text']
         }
@@ -48,12 +54,13 @@
       type: 'function',
       function: {
         name: 'write_file',
-        description: 'Создать новый файл или полностью перезаписать существующий (анкету, главу, набросок).',
+        description: 'Создать новый файл или полностью перезаписать существующий (с сохранением копии для отката).',
         parameters: {
           type: 'object',
           properties: {
-            path: { type: 'string' },
-            content: { type: 'string' }
+            path: { type: 'string', description: 'Путь к файлу' },
+            content: { type: 'string', description: 'Полный текст файла в формате Markdown' },
+            reason: { type: 'string', description: 'Описание изменения' }
           },
           required: ['path', 'content']
         }
@@ -63,218 +70,334 @@
       type: 'function',
       function: {
         name: 'remember_fact',
-        description: 'Записать важное утверждённое решение, факт или итог в Память Архива на GitHub.',
+        description: 'Записать важное сюжетное решение, изменение статуса героя или правило в Память Архива.',
         parameters: {
           type: 'object',
           properties: {
-            summary: { type: 'string', description: 'Краткая суть решения для запоминания' }
+            fact: { type: 'string', description: 'Краткая и точная формулировка факта' },
+            category: { type: 'string', description: 'Категория: Сюжет, Персонаж, Канон, Артефакт, Ружьё' }
           },
-          required: ['summary']
+          required: ['fact']
         }
       }
     }
   ];
 
-  /* ---------- 2. ВЫПОЛНЕНИЕ ИНСТРУМЕНТОВ АГЕНТА ---------- */
+  /* ---------- Журнал резервных копий для кнопки «↩️ Откатить правку» ---------- */
+  const UNDO_STACK = [];
+  let currentTurnBackups = [];
+
+  function beginTurnTracking() {
+    currentTurnBackups = [];
+  }
+
+  function finishTurnTracking() {
+    if (!currentTurnBackups.length) return null;
+    const id = 'undo_' + Date.now();
+    UNDO_STACK.push({ id, items: [...currentTurnBackups] });
+    currentTurnBackups = [];
+    return id;
+  }
+
+  async function undoTurn(undoId) {
+    const entry = UNDO_STACK.find(x => x.id === undoId);
+    if (!entry) throw new Error('Снимок для отката не найден');
+    for (const item of [...entry.items].reverse()) {
+      await ghApi.writeFile(item.path, item.prevText, `Откат правки ИИ: ${item.path}`);
+    }
+    return entry.items.length;
+  }
+
+  async function backupBeforeWrite(path) {
+    try {
+      const existing = await ghApi.readFile(path, true);
+      if (!currentTurnBackups.some(b => b.path === path)) {
+        currentTurnBackups.push({ path, prevText: existing.text });
+      }
+    } catch (e) {
+      // Новый файл — при откате помечаем как отменённый
+      if (!currentTurnBackups.some(b => b.path === path)) {
+        currentTurnBackups.push({ path, prevText: '[ОТМЕНЕНО ОТКАТОМ — МОЖНО УДАЛИТЬ]' });
+      }
+    }
+  }
+
+  /* ---------- Выполнение инструментов ИИ ---------- */
   async function executeTool(name, args) {
     const u = GH.activeUniv;
+
     if (name === 'search_vault') {
       const q = String(args.query || '').toLowerCase();
       const hits = [];
       for (const f of GH.tree) {
-        if (!f.path.startsWith(u) && !f.path.startsWith('00_')) continue;
         if (GH.shieldOn && ghApi.isSpoilerPath(f.path)) continue;
-        if (f.path.toLowerCase().includes(q)) hits.push(f.path);
-        else if (GH.cache[f.path] && GH.cache[f.path].text.toLowerCase().includes(q)) hits.push(f.path);
+        if (!f.path.startsWith(u + '/') && !f.path.startsWith('00_Издательство_и_Межмирье/')) continue;
+        if (f.path.toLowerCase().includes(q)) {
+          hits.push(`📄 [Путь] ${f.path}`);
+          continue;
+        }
+        if (f.path.endsWith('.md') && hits.length < 18) {
+          const data = await ghApi.readFile(f.path).catch(() => null);
+          if (data && data.text.toLowerCase().includes(q)) {
+            const idx = data.text.toLowerCase().indexOf(q);
+            const snippet = data.text.slice(Math.max(0, idx - 80), idx + 140).replace(/\n/g, ' ');
+            hits.push(`📄 ${f.path}: «…${snippet}…»`);
+          }
+        }
       }
-      return hits.length ? `Найдены файлы:\n${hits.slice(0, 20).join('\n')}` : 'Совпадений не найдено.';
+      return hits.length ? hits.join('\n') : `По запросу «${args.query}» совпадений не найдено.`;
     }
 
     if (name === 'read_file') {
       if (GH.shieldOn && ghApi.isSpoilerPath(args.path)) {
-        return 'Доступ заблокирован Щитом спойлеров. Отключите щит в боковой панели, чтобы читать тайные файлы.';
+        return 'ДОСТУП ЗАБЛОКИРОВАН: включён Щит спойлеров (_secret_ файл).';
       }
-      const f = await ghApi.readFile(args.path);
-      return ghApi.sanitizeTextForAI(f.text).slice(0, 25000);
+      const f = await ghApi.readFile(args.path, true);
+      return f.text;
     }
 
     if (name === 'replace_in_file') {
-      const f = await ghApi.readFile(args.path);
-      if (!f.text.includes(args.old_text)) {
-        return `Ошибка: фрагмент не найден в файле ${args.path}. Проверь точное написание.`;
+      if (FORBIDDEN_RE.test(args.new_text)) {
+        return 'ОШИБКА АВТО-ЦЕНЗОРА: Запрещено записывать старые имена (Арма, Мурей, Валтас, Камайн, Нитор)!';
       }
+      const f = await ghApi.readFile(args.path, true);
+      if (!f.text.includes(args.old_text)) {
+        return `Не удалось найти точный фрагмент old_text в файле ${args.path}. Прочитай файл заново через read_file.`;
+      }
+      await backupBeforeWrite(args.path);
       const updated = f.text.replace(args.old_text, args.new_text);
-      await ghApi.writeFile(args.path, updated, `ИИ-правка канона: ${args.path}`);
-      return `✅ Файл ${args.path} успешно обновлён и сохранён в GitHub.`;
+      await ghApi.writeFile(args.path, updated, args.reason || `Правка в ${args.path}`);
+      return `✅ Успешно обновлено в ${args.path}`;
     }
 
     if (name === 'write_file') {
-      await ghApi.writeFile(args.path, args.content, `ИИ-запись: ${args.path}`);
-      return `✅ Файл ${args.path} записан в GitHub.`;
+      if (FORBIDDEN_RE.test(args.content)) {
+        return 'ОШИБКА АВТО-ЦЕНЗОРА: В тексте обнаружены запрещённые имена (Арма, Мурей, Валтас, Камайн, Нитор)! Очисти их и повтори.';
+      }
+      await backupBeforeWrite(args.path);
+      await ghApi.writeFile(args.path, args.content, args.reason || `Запись ${args.path}`);
+      return `✅ Файл сохранён: ${args.path}`;
     }
 
     if (name === 'remember_fact') {
-      const dt = new Date();
-      const ym = `${dt.getFullYear()}_${String(dt.getMonth() + 1).padStart(2, '0')}`;
-      const stamp = dt.toLocaleString('ru-RU');
-      const memPath = `${u}/00_Ядро_и_Память/Память_Архива/${ym}.md`;
-      let cur = '';
-      try { cur = (await ghApi.readFile(memPath)).text; } catch (e) { cur = `# Журнал памяти (${ym})\n`; }
-      const next = `${cur.trim()}\n\n### [${stamp}]\n${args.summary.trim()}\n`;
-      await ghApi.writeFile(memPath, next, 'Обновление Памяти Архива');
-      return `🧠 Записано в ${memPath}`;
+      if (FORBIDDEN_RE.test(args.fact)) {
+        return 'ОШИБКА АВТО-ЦЕНЗОРА: Запрещённое имя в факте.';
+      }
+      const memPath = `${u}/00_Ядро_и_Память/Память_Архива.md`;
+      let prev = '# Память Архива\n\n';
+      try {
+        const ex = await ghApi.readFile(memPath, true);
+        prev = ex.text;
+      } catch (e) {}
+      await backupBeforeWrite(memPath);
+      const stamp = new Date().toLocaleDateString('ru-RU');
+      const cat = args.category || 'Сюжет';
+      const next = prev.trimEnd() + `\n- **[${stamp} · ${cat}]** ${args.fact}\n`;
+      await ghApi.writeFile(memPath, next, `Память Архива: ${cat}`);
+      return `🧠 Записано в Память Архива (${cat}).`;
     }
 
-    return 'Неизвестный инструмент';
+    return `Неизвестный инструмент: ${name}`;
   }
 
-  /* ---------- 3. УМНЫЙ СБОРЩИК КОНТЕКСТА (С ИЗОЛЯЦИЕЙ МИРОВ И СПОЙЛЕРОВ) ---------- */
-  async function buildSmartContext({ mode, worldPath, charFolder, bookFolder, extraFiles = [] }) {
+  /* ---------- Сборка умного контекста (включая Собеседника №2 в RP и Эталон стиля) ---------- */
+  async function buildSmartContext(opts) {
     const u = GH.activeUniv;
     const attached = [];
+    const blocks = [];
 
-    async function tryAttach(path, label) {
-      if (!path || (GH.shieldOn && ghApi.isSpoilerPath(path))) return;
-      if (!GH.tree.some(f => f.path === path)) return;
+    const tryAttach = async (path, label) => {
+      if (!path) return;
+      if (GH.shieldOn && ghApi.isSpoilerPath(path)) return;
       try {
         const f = await ghApi.readFile(path);
-        attached.push({ path, label, text: ghApi.sanitizeTextForAI(f.text).slice(0, 12000) });
+        attached.push(path);
+        blocks.push(`=== ${label} (${path}) ===\n${f.text.slice(0, 12000)}`);
       } catch (e) {}
+    };
+
+    await tryAttach(`${u}/00_Ядро_и_Память/Канон_и_Законы.md`, 'КАНОН И ЗАКОНЫ ВСЕЛЕННОЙ');
+    await tryAttach(`${u}/00_Ядро_и_Память/Память_Архива.md`, 'ПАМЯТЬ АРХИВА');
+    await tryAttach(`${u}/00_Ядро_и_Память/Стиль_и_Тон_Автора.md`, 'СТИЛЬ-ПРОФИЛЬ АВТОРА');
+    await tryAttach(opts.worldPath, 'АКТИВНЫЙ СЕКТОР / МИР СЦЕНЫ');
+    await tryAttach(opts.bookFolder, 'АКТИВНАЯ КНИГА');
+
+    if (opts.charFolder) {
+      await tryAttach(opts.charFolder, 'ПЕРСОНАЖ №1 (ДОСЬЕ И HOME_WORLD)');
+      const speechPath = opts.charFolder.replace('/_index.md', '/Речевой_Портрет_RP.md');
+      if (speechPath !== opts.charFolder) await tryAttach(speechPath, 'РЕЧЕВОЙ ПОРТРЕТ ПЕРСОНАЖА №1');
     }
 
-    await tryAttach(`${u}/00_Ядро_и_Память/Канон_и_Законы.md`, 'Канон и Законы');
-
-    const memFiles = GH.tree.filter(f => f.path.startsWith(`${u}/00_Ядро_и_Память/Память_Архива/`) && f.path.endsWith('.md')).sort((a, b) => b.path.localeCompare(a.path));
-    if (memFiles[0]) await tryAttach(memFiles[0].path, 'Свежая Память Архива');
-
-    if (worldPath) {
-      const baseDir = worldPath.replace(/\/_index\.md$/, '');
-      await tryAttach(`${baseDir}/_index.md`, 'Паспорт Мира');
-      const worldSub = GH.tree.filter(f => f.path.startsWith(baseDir + '/') && f.path.endsWith('.md')).slice(0, 4);
-      for (const wf of worldSub) await tryAttach(wf.path, 'Лор Мира');
+    if (opts.charFolder2) {
+      await tryAttach(opts.charFolder2, 'СОБЕСЕДНИК №2 (ДЛЯ ДУЭЛИ RP)');
+      const speechPath2 = opts.charFolder2.replace('/_index.md', '/Речевой_Портрет_RP.md');
+      if (speechPath2 !== opts.charFolder2) await tryAttach(speechPath2, 'РЕЧЕВОЙ ПОРТРЕТ СОБЕСЕДНИКА №2');
     }
 
-    if (charFolder) {
-      const cDir = charFolder.replace(/\/_index\.md$/, '');
-      await tryAttach(`${cDir}/_index.md`, 'Паспорт Героя (Основной мир)');
-      await tryAttach(`${cDir}/Маршрут_по_Мирам.md`, 'Маршрут по Мирам');
-      if (mode === 'rp') {
-        await tryAttach(`${cDir}/Речевой_Портрет_RP.md`, 'Речевой портрет');
-        await tryAttach(`${cDir}/RP_Карточка_Быстрая.md`, 'RP Карточка');
-      } else {
-        await tryAttach(`${cDir}/Психология_и_Границы.md`, 'Психология героя');
+    if (Array.isArray(opts.extraFiles)) {
+      for (const ep of opts.extraFiles) {
+        await tryAttach(ep, 'ПРИКРЕПЛЁННЫЙ ФАЙЛ');
       }
     }
 
-    if (bookFolder) {
-      const bDir = bookFolder.replace(/\/_index\.md$/, '');
-      await tryAttach(`${bDir}/_index.md`, 'Паспорт Книги');
-      const guns = GH.tree.filter(f => f.path.startsWith(`${bDir}/Ружья_Чехова/01_Заряженные/`) && f.path.endsWith('.md')).slice(0, 5);
-      for (const g of guns) await tryAttach(g.path, 'Заряженное ружьё книги');
-    }
-
-    for (const ep of extraFiles) await tryAttach(ep, 'Выбрано вручную');
-
-    const rolePrompts = {
-      canon: 'Ты — Главный Архивариус и Хранитель Канона. Проверяй факты, хронологию и связи. Используй инструменты read_file, replace_in_file, write_file и remember_fact для правки файлов на GitHub по запросу автора.',
-      rp: 'Ты — Мастер Ролевой Игры (RP). Отыгрывай выбранного персонажа максимально живо, опираясь на его Основной мир (home_world), Маршрут по мирам и Речевой портрет. СТРОГО соблюдай анти-метагейминг: персонаж знает только то, что есть в его текущем контексте.',
-      writer: 'Ты — Профессиональный Соавтор и Писатель художественной прозы. Пиши атмосферные, глубокие главы в стиле автора, соблюдая законы выбранного Мира и Ружья Чехова активной книги.',
-      draft: 'Ты — Генератор Скетчей и Поэпизодников. Помогай быстро набрасывать сцены, диалоги и ветки «What-If», сохраняя их в папку 07_Мастерская_Набросков.'
+    const modeRules = {
+      canon: 'Ты Архивариус-хранитель мультивселенной. Ищи противоречия, проверяй хронологию, соблюдай правила авто-цензора и раскладывай файлы по структуре папок.',
+      rp: 'Ты Мастер ролевой сцены (RP). Веди диалог строго от лица выбранного персонажа (или разыгрывай сцену между Персонажем №1 и Собеседником №2). ЖЁСТКИЙ ЗАПРЕТ НА МЕТАГЕЙМИНГ: герой знает ТОЛЬКО факты своего home_world и visited_worlds.',
+      writer: 'Ты литературный соавтор. Пиши живым, атмосферным языком без нейросетевых штампов («ледяной взгляд», «в воздухе повисло напряжение»), опираясь на сенсорику выбранного Сектора и актуальные ранения/состояние героев.',
+      draft: 'Ты помощник по наброскам и поэпизодникам. Помогай быстро накидывать сцены, ветки What-If и сохранять их в 07_Мастерская_Набросков/.'
     };
 
-    const sysText =
-      `${rolePrompts[mode] || rolePrompts.canon}\n` +
-      `Активная Вселенная: ${u}. Щит спойлеров: ${GH.shieldOn ? 'ВКЛЮЧЁН (тайны скрыты)' : 'ВЫКЛЮЧЕН (Режим Демиурга)'}.\n` +
-      `Отвечай по-русски. Если меняешь или создаёшь файлы, всегда соблюдай правила авто-цензора.\n\n` +
-      (attached.length ? '=== АКТИВНЫЙ КОНТЕКСТ ИЗ БАЗЫ ===\n' + attached.map(a => `--- [${a.label}: ${a.path}] ---\n${a.text}`).join('\n\n') : '');
+    const sysText = [
+      `Ты встроенный ИИ-движок студии Omniverse Studio Pro. Активная Вселенная: ${u}.`,
+      modeRules[opts.mode] || modeRules.canon,
+      'АБСОЛЮТНЫЙ ЗАПРЕТ (АВТО-ЦЕНЗОР): Никогда не используй старые запрещённые имена: Арма, Мурей, Валтас, Камайн, Нитор.',
+      GH.shieldOn
+        ? 'ЩИТ СПОЙЛЕРОВ ВКЛЮЧЕН: Не упоминай закрытые тайны сюжета.'
+        : 'РЕЖИМ ДЕМИУРГА: Тебе открыты все тайны Вселенной.',
+      blocks.join('\n\n')
+    ].join('\n\n');
 
     return { sysText, attached };
   }
 
-  /* ---------- 4. ИНТЕРАКТИВНЫЙ ГРАФ СВЯЗЕЙ (VIS-NETWORK) ---------- */
-  async function renderUniverseGraph(containerId) {
-    const el = document.getElementById(containerId);
-    if (!el || typeof vis === 'undefined') return;
+  /* ---------- Интерактивный Граф Связей (SVG) и Ружья Чехова ---------- */
+  async function buildGraphData() {
     const u = GH.activeUniv;
-    const nodes = [{ id: 'ROOT', label: u.replace(/^\d+_/, ''), shape: 'diamond', size: 28, color: '#ffffff', font: { color: '#fff', size: 15 } }];
+    const nodes = new Map();
     const edges = [];
-    const seen = new Set(['ROOT']);
 
-    const relevant = GH.tree.filter(f => f.path.startsWith(u + '/') && f.path.endsWith('.md') && (!GH.shieldOn || !ghApi.isSpoilerPath(f.path)));
-
-    for (const f of relevant) {
-      const rel = f.path.slice(u.length + 1);
-      const parts = rel.split('/');
-      if (parts[0].startsWith('02_Сектора_и_Миры') && parts.length >= 2) {
-        const secId = `sec:${parts[1]}`;
-        if (!seen.has(secId) && !parts[1].startsWith('_')) {
-          seen.add(secId);
-          nodes.push({ id: secId, label: parts[1].replace(/^Сектор_\d+_/, ''), shape: 'dot', size: 20, color: '#f59e0b', font: { color: '#fcd34d' } });
-          edges.push({ from: 'ROOT', to: secId, color: '#444' });
-        }
-        if (parts.length >= 3 && !parts[2].endsWith('.md') && !parts[2].startsWith('01_')) {
-          const wId = `world:${parts[2]}`;
-          if (!seen.has(wId)) {
-            seen.add(wId);
-            nodes.push({ id: wId, label: parts[2].replace(/^(Мир|Планета)_/, ''), shape: 'dot', size: 15, color: '#38bdf8', path: f.path, font: { color: '#bae6fd' } });
-            edges.push({ from: secId, to: wId, color: '#38bdf8' });
-          }
-        }
-      }
-
-      if (parts[0].startsWith('03_Персонажи') && parts.length >= 2) {
-        const charName = parts[1].replace(/\.md$/, '');
-        const cId = `char:${charName}`;
-        if (!seen.has(cId)) {
-          seen.add(cId);
-          nodes.push({ id: cId, label: charName.replace(/_/g, ' '), shape: 'dot', size: 13, color: '#a855f7', path: f.path, font: { color: '#e9d5ff' } });
-          edges.push({ from: 'ROOT', to: cId, dashes: true, color: 'rgba(168,85,247,0.4)' });
-        }
-        const cached = GH.cache[f.path];
-        if (cached && cached.meta) {
-          if (cached.meta.home_world) {
-            const hwId = `world:${cached.meta.home_world}`;
-            if (seen.has(hwId)) edges.push({ from: cId, to: hwId, label: 'основной мир', color: '#22c55e', width: 2 });
-          }
-          (cached.links || []).forEach(lk => {
-            const targetId = `char:${lk.replace(/\s+/g, '_')}`;
-            if (seen.has(targetId) && targetId !== cId) {
-              edges.push({ from: cId, to: targetId, dashes: [4, 4], color: '#ec4899' });
-            }
-          });
-        }
-      }
+    // Собираем всех персонажей как узлы
+    const charFiles = GH.tree.filter(f => f.path.startsWith(`${u}/03_Персонажи_и_Варианты/`) && (f.path.endsWith('_index.md') || f.path.split('/').length === 3));
+    for (const cf of charFiles) {
+      const f = await ghApi.readFile(cf.path).catch(() => ({ meta: {} }));
+      const name = f.meta.title || cf.path.replace(`${u}/03_Персонажи_и_Варианты/`, '').replace('/_index.md', '').replace(/\.md$/, '');
+      nodes.set(name, { name, world: f.meta.home_world || 'Мир не указан', path: cf.path });
     }
 
-    const net = new vis.Network(el, { nodes: new vis.DataSet(nodes), edges: new vis.DataSet(edges) }, {
-      physics: { barnesHut: { gravitationalConstant: -3500, springLength: 110 } },
-      interaction: { hover: true }
-    });
-    return net;
+    // Парсим Матрица_Связей.md
+    const matrixPath = `${u}/00_Ядро_и_Память/Матрица_Связей.md`;
+    try {
+      const mf = await ghApi.readFile(matrixPath);
+      const lines = mf.text.split('\n');
+      for (const rawLine of lines) {
+        if (GH.shieldOn && rawLine.includes('||')) continue;
+        // Формат строки: - Герой А — Герой Б: тип связи (описание) или таблица | Герой А | Герой Б | Связь |
+        const m1 = rawLine.match(/^[-*]\s*\**([^—–\-:|]+?)\**\s*[—–\-]+\s*\**([^:|]+?)\**\s*:\s*(.+)$/);
+        const m2 = rawLine.match(/^\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|/);
+        if (m1) {
+          const a = m1[1].trim(), b = m1[2].trim(), rel = m1[3].trim();
+          if (!nodes.has(a)) nodes.set(a, { name: a, world: 'Упомянут в матрице', path: '' });
+          if (!nodes.has(b)) nodes.set(b, { name: b, world: 'Упомянут в матрице', path: '' });
+          edges.push({ from: a, to: b, label: rel });
+        } else if (m2 && !m2[1].includes('---') && !/Персонаж|Герой|Кто/i.test(m2[1])) {
+          const a = m2[1].trim(), b = m2[2].trim(), rel = m2[3].trim();
+          if (!nodes.has(a)) nodes.set(a, { name: a, world: 'Упомянут в матрице', path: '' });
+          if (!nodes.has(b)) nodes.set(b, { name: b, world: 'Упомянут в матрице', path: '' });
+          edges.push({ from: a, to: b, label: rel });
+        }
+      }
+    } catch (e) {}
+
+    // Считаем Ружья Чехова по всей Вселенной
+    const gunsCharged = GH.tree.filter(f => f.path.startsWith(u + '/') && f.path.includes('Ружья_Чехова/01_Заряженные/') && f.path.endsWith('.md'));
+    const gunsFired = GH.tree.filter(f => f.path.startsWith(u + '/') && f.path.includes('Ружья_Чехова/02_Выстрелившие/') && f.path.endsWith('.md'));
+
+    return {
+      nodes: Array.from(nodes.values()),
+      edges,
+      gunsCharged: gunsCharged.map(g => g.path.split('/').pop().replace('.md', '').replace(/_/g, ' ')),
+      gunsFired: gunsFired.map(g => g.path.split('/').pop().replace('.md', '').replace(/_/g, ' '))
+    };
   }
 
-  /* ---------- 5. КОМПИЛЯТОР КНИГ (.FB2 / .MD) И ПРОВЕРКА КАНОНА ---------- */
-  async function compileBook(folderPrefix, bookTitle, format = 'fb2') {
+  /* ---------- Умная книжная типографика (— и «ёлочки») ---------- */
+  function typographText(raw) {
+    return String(raw || '')
+      .replace(/(^|\n)\s*-\s+/g, '$1— ')
+      .replace(/\s+-\s+/g, ' — ')
+      .replace(/"([^"\n]+)"/g, '«$1»')
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/\n{3,}/g, '\n\n');
+  }
+
+  /* ---------- Статистика книг (главы, слова, время чтения) ---------- */
+  async function getBooksStats() {
+    const u = GH.activeUniv;
+    const bookIndexes = GH.tree.filter(f => (f.path.startsWith(`${u}/05_Книги_и_Рукописи/`) || f.path.startsWith(`${u}/08_Книги_и_Рукописи/`)) && f.path.endsWith('_index.md'));
+    const stats = [];
+
+    for (const bi of bookIndexes) {
+      const folder = bi.path.replace('/_index.md', '');
+      const title = folder.split('/').pop().replace(/_/g, ' ');
+      const chapters = GH.tree.filter(f => f.path.startsWith(folder + '/') && f.path.endsWith('.md') && !f.path.endsWith('_index.md') && !f.path.includes('Ружья_Чехова'));
+      let words = 0;
+      for (const ch of chapters) {
+        const d = await ghApi.readFile(ch.path).catch(() => ({ body: '' }));
+        const m = String(d.body || '').trim().match(/\S+/g);
+        if (m) words += m.length;
+      }
+      stats.push({
+        folder,
+        title,
+        chaptersCount: chapters.length,
+        words,
+        readMins: Math.max(1, Math.round(words / 180))
+      });
+    }
+    return stats;
+  }
+
+  /* ---------- Глобальный поиск и авто-замена с проверкой цензора ---------- */
+  async function globalReplaceAll(findStr, replaceStr) {
+    if (!findStr) throw new Error('Укажите текст для поиска');
+    if (FORBIDDEN_RE.test(replaceStr)) {
+      throw new Error('Заблокировано Авто-цензором: нельзя заменять на запрещённое имя!');
+    }
+    const u = GH.activeUniv;
+    const files = GH.tree.filter(f => f.path.startsWith(u + '/') && f.path.endsWith('.md'));
+    let changedFiles = 0;
+    let totalHits = 0;
+
+    for (const f of files) {
+      const data = await ghApi.readFile(f.path, true).catch(() => null);
+      if (!data || !data.text.includes(findStr)) continue;
+      const parts = data.text.split(findStr);
+      totalHits += parts.length - 1;
+      await ghApi.writeFile(f.path, parts.join(replaceStr), `Глобальная замена: ${findStr} -> ${replaceStr}`);
+      changedFiles++;
+    }
+    return { changedFiles, totalHits };
+  }
+
+  /* ---------- Компилятор книг (.fb2 / .md) с режимом «Для бета-ридера» ---------- */
+  async function compileBook(folderPath, bookTitle, fmt = 'fb2', cleanForBeta = true) {
     const chapters = GH.tree
-      .filter(f => f.path.startsWith(folderPrefix) && f.path.endsWith('.md') && !f.path.endsWith('_index.md') && !f.path.includes('Ружья_Чехова'))
+      .filter(f => f.path.startsWith(folderPath + '/') && f.path.endsWith('.md') && !f.path.endsWith('_index.md') && !f.path.includes('Ружья_Чехова'))
       .sort((a, b) => a.path.localeCompare(b.path));
 
-    if (!chapters.length) throw new Error('В выбранной папке книги нет глав (.md)');
+    if (!chapters.length) throw new Error('В этой книге пока нет файлов глав!');
 
     const parts = [];
     for (const ch of chapters) {
       const f = await ghApi.readFile(ch.path);
-      parts.push({ title: f.meta.title || ch.path.split('/').pop().replace(/\.md$/, ''), body: f.body });
+      let body = f.body;
+      if (cleanForBeta) {
+        body = body.replace(/\|\|[\s\S]*?\|\|/g, '').replace(/<!--[\s\S]*?-->/g, '');
+      }
+      parts.push({
+        title: f.meta.title || ch.path.split('/').pop().replace('.md', '').replace(/_/g, ' '),
+        body: typographText(body)
+      });
     }
 
-    if (format === 'md') {
-      const md = `# ${bookTitle}\n\n` + parts.map(p => `## ${p.title}\n\n${p.body.trim()}`).join('\n\n---\n\n');
-      return { filename: `${bookTitle}.md`, content: md, mime: 'text/markdown' };
+    if (fmt === 'md') {
+      const md = `# ${bookTitle}\n\n` + parts.map(p => `## ${p.title}\n\n${p.body}`).join('\n\n---\n\n');
+      return { filename: `${bookTitle}.md`, content: md, mime: 'text/markdown;charset=utf-8' };
     }
 
-    const escXml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const escXml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const sections = parts.map(p => {
-      const paras = p.body.split('\n').filter(l => l.trim()).map(l => `<p>${escXml(l.replace(/^#+\s*/, ''))}</p>`).join('\n');
+      const paras = p.body.split(/\n+/).filter(Boolean).map(line => `<p>${escXml(line)}</p>`).join('\n');
       return `<section><title><p>${escXml(p.title)}</p></title>\n${paras}\n</section>`;
     }).join('\n');
 
@@ -283,28 +406,36 @@
   <description><title-info><book-title>${escXml(bookTitle)}</book-title><lang>ru</lang></title-info></description>
   <body>${sections}</body>
 </FictionBook>`;
-    return { filename: `${bookTitle}.fb2`, content: fb2, mime: 'application/xml' };
+    return { filename: `${bookTitle}.fb2`, content: fb2, mime: 'application/x-fictionbook+xml;charset=utf-8' };
   }
 
+  /* ---------- Диагностика канона ---------- */
   async function runDiagnostics() {
     const u = GH.activeUniv;
     const files = GH.tree.filter(f => f.path.startsWith(u + '/') && f.path.endsWith('.md'));
-    const report = [`🩺 Диагностика Вселенной: ${u}`, `Всего текстовых файлов: ${files.length}`, ''];
-    let issues = 0;
-
+    const issues = [];
     for (const f of files) {
-      const data = await ghApi.readFile(f.path);
-      const err = ghApi.checkCensor(f.path, data.text);
-      if (err) {
-        issues++;
-        report.push(`❌ [Цензор] ${f.path} → ${err}`);
-      }
+      const data = await ghApi.readFile(f.path).catch(() => ({ text: '' }));
+      const m = data.text.match(FORBIDDEN_RE);
+      if (m) issues.push(`🚫 Найдено запрещённое имя «${m[0]}» в файле: ${f.path}`);
     }
-    if (!issues) report.push('✅ Запрещённых имён и нарушений канона не обнаружено!');
-    return report.join('\n');
+    return issues.length
+      ? `Найдены нарушения (${issues.length}):\n\n` + issues.join('\n')
+      : `✅ Проверка завершена! Проверено файлов: ${files.length}. Нарушений канона и запрещённых имён не обнаружено.`;
   }
 
   window.studioTools = {
-    TOOLS_SPEC, executeTool, buildSmartContext, renderUniverseGraph, compileBook, runDiagnostics
+    TOOLS_SPEC,
+    executeTool,
+    buildSmartContext,
+    buildGraphData,
+    typographText,
+    getBooksStats,
+    globalReplaceAll,
+    compileBook,
+    runDiagnostics,
+    beginTurnTracking,
+    finishTurnTracking,
+    undoTurn
   };
 })();
