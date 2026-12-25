@@ -4,112 +4,49 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Omniverse Studio</title>
-<style>
-:root{--bg:#0d0d0f;--bg2:#141418;--bg3:#1c1c22;--bg4:#25252d;--line:#2a2a33;--line2:#383844;--txt:#ececef;--txt2:#a1a1aa;--txt3:#71717a;--accent:#7c5cfc;--accent2:#a78bfa;--accent-soft:rgba(124,92,252,.14);--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--sans:system-ui,-apple-system,sans-serif;--mono:ui-monospace,Consolas,monospace}
-:root[data-theme="light"]{--bg:#f4f4f6;--bg2:#fff;--bg3:#eceef2;--bg4:#e2e4e9;--line:#dcdfe6;--line2:#c8cdd6;--txt:#18181b;--txt2:#52525b;--txt3:#8e8e98}
-:root[data-theme="sepia"]{--bg:#f4ecd8;--bg2:#fbf5e6;--bg3:#efe4c8;--bg4:#e4d5b1;--line:#d6c59f;--line2:#c4b085;--txt:#3b2f1e;--txt2:#6b583d;--txt3:#968162;--accent:#b45309;--accent2:#d97706;--accent-soft:rgba(180,83,9,.12)}
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;background:var(--bg);color:var(--txt);font:14px/1.55 var(--sans);overflow:hidden}
-button,input,select,textarea{font:inherit;color:inherit;background:none;border:none;outline:none}
-button{cursor:pointer}
-.app{display:grid;grid-template-columns:280px 1fr 0;height:100vh}
-.app.insp-open{grid-template-columns:280px 1fr 310px}
-.side{background:var(--bg2);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-.logo{padding:14px 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
-.logo-mark{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;font-weight:700;color:#fff}
-.ctx-group{padding:10px 12px 4px}
-.ctx-group label,.rp-box label{display:block;font-size:10px;color:var(--txt3);text-transform:uppercase;margin-bottom:3px}
-.ctx-sel,.rp-box select{width:100%;background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px;color:var(--txt)}
-.newchat{margin:8px 12px;padding:9px;border-radius:9px;background:var(--accent);color:#fff;font-weight:600;font-size:13px}
-.mode-box{margin:0 12px 8px;display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--bg3);padding:4px;border-radius:10px;border:1px solid var(--line)}
-.m-btn{padding:6px 4px;border-radius:7px;font-size:11.5px;color:var(--txt2)}
-.m-btn.on{background:var(--accent-soft);color:var(--accent2);font-weight:600}
-.rp-box{margin:0 12px 8px;padding:9px;background:var(--bg3);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:5px}
-.shield-row{display:flex;align-items:center;gap:8px;margin-top:4px;padding:5px 6px;border-radius:7px;background:var(--bg2);border:1px solid var(--line);cursor:pointer;font-size:11.5px;color:var(--ok)}
-.shield-row.off{color:var(--warn);border-color:var(--warn)}
-.chats{flex:1;overflow-y:auto;padding:4px 8px}
-.ci{display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:12.5px}
-.ci.on{background:var(--bg4);font-weight:500}
-.ci .ct{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.side-foot{padding:10px 12px;border-top:1px solid var(--line);display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--txt2)}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--warn);flex:none}
-.dot.ok{background:var(--ok)}
-.dot.err{background:var(--bad)}
-.center{display:flex;flex-direction:column;min-width:0;min-height:0}
-.topbar{height:50px;flex:none;display:flex;align-items:center;gap:6px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--bg);overflow-x:auto}
-.tabs{display:flex;gap:3px;padding:3px;background:var(--bg3);border-radius:10px;flex:none}
-.tab{padding:5px 10px;border-radius:7px;font-size:12px;color:var(--txt2);white-space:nowrap}
-.tab.on{background:var(--bg4);color:var(--txt);font-weight:600}
-.ai-sel{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:11.5px;color:var(--accent2);max-width:210px}
-.iconbtn{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--txt2);flex:none}
-.iconbtn:hover{background:var(--bg3);color:var(--txt)}
-.mobile-only{display:none}
-.content{flex:1;min-height:0;position:relative;overflow:hidden}
-.view{position:absolute;inset:0;display:none;flex-direction:column;min-height:0}
-.view.on{display:flex}
-.chat-scroll{flex:1;overflow-y:auto;padding:20px 0}
-.chat-inner{max-width:820px;margin:0 auto;padding:0 20px;display:flex;flex-direction:column;gap:16px}
-.msg{display:flex;gap:12px}
-.msg.user{flex-direction:row-reverse}
-.av{width:28px;height:28px;border-radius:8px;flex:none;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--bg4)}
-.msg.ai .av{background:var(--accent);color:#fff}
-.msg-body{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
-.msg.user .msg-body{align-items:flex-end}
-.bubble{max-width:88%;padding:12px 15px;border-radius:14px;background:var(--bg3);border:1px solid var(--line);line-height:1.6;word-break:break-word}
-.msg.user .bubble{background:var(--accent);color:#fff;white-space:pre-wrap}
-.meta{font:10.5px var(--mono);color:var(--txt3);margin-top:4px}
-.input-wrap{padding:8px 20px 18px}
-.input-box{max-width:820px;margin:0 auto;background:var(--bg3);border:1px solid var(--line);border-radius:15px;padding:10px 12px;display:flex;align-items:flex-end;gap:8px}
-.input-box textarea{flex:1;resize:none;min-height:24px;max-height:180px}
-.send{width:34px;height:34px;border-radius:9px;background:var(--accent);color:#fff;font-weight:700}
-.split{flex:1;display:flex;overflow:hidden;min-height:0}
-.f-side{width:290px;border-right:1px solid var(--line);background:var(--bg2);display:flex;flex-direction:column;flex:none}
-.f-tree{flex:1;overflow-y:auto;padding:8px}
-.f-item{padding:6px 9px;border-radius:7px;cursor:pointer;font-size:12.5px}
-.f-item:hover{background:var(--bg3)}
-.f-main{flex:1;overflow-y:auto;padding:20px}
-.scroll-area{flex:1;overflow-y:auto;padding:24px}
-.container{max-width:1020px;margin:0 auto}
-.hero-card{background:var(--bg3);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:18px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
-.card{background:var(--bg3);border:1px solid var(--line);border-radius:12px;padding:15px}
-.btn{padding:8px 13px;border-radius:8px;background:var(--bg3);border:1px solid var(--line);color:var(--txt);font-size:12.5px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.btn:hover{border-color:var(--accent)}
-.btn.p{background:var(--accent);border-color:var(--accent);color:#fff}
-.lbl{font-size:11px;color:var(--txt2);display:block;margin-top:8px}
-.field{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;color:var(--txt);margin-top:4px}
-.inspector{background:var(--bg2);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-.insp-hdr{padding:13px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
-.insp-body{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
-.insp-item{padding:8px;border-radius:8px;background:var(--bg3);border:1px solid var(--line);font-size:12px}
-.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:99;padding:10px 18px;border-radius:10px;background:var(--bg4);border:1px solid var(--accent);font-size:13px;display:none}
-.toast.on{display:block}
-@media(max-width:960px){.app,.app.insp-open{grid-template-columns:1fr}.mobile-only{display:grid}.side{position:fixed;left:0;top:0;bottom:0;width:280px;z-index:50;transform:translateX(-100%);transition:.2s}.side.open{transform:none}.inspector{position:fixed;right:0;top:0;bottom:0;width:300px;z-index:50;transform:translateX(100%);transition:.2s}.app.insp-open .inspector{transform:none}}
-</style>
+<link rel="stylesheet" href="css/studio.css">
 </head>
 <body>
 <div class="app" id="app">
   <aside class="side" id="side">
     <div class="logo">
       <div class="logo-mark">Ω</div>
-      <div><div style="font-weight:700">Omniverse Studio</div><div style="font-size:10px;color:var(--txt3)">МУЛЬТИВСЕЛЕННАЯ &amp; КНИГИ</div></div>
+      <div>
+        <div class="logo-name">Omniverse Studio</div>
+        <div class="logo-sub">Мультивселенная &amp; Книги</div>
+      </div>
     </div>
-    <div class="ctx-group"><label>Активная Вселенная:</label><select id="selUniverse" class="ctx-sel"></select></div>
+
+    <div class="ctx-group">
+      <label>Активная Вселенная:</label>
+      <select id="selUniverse" class="ctx-sel"></select>
+    </div>
+
     <button class="newchat" id="btnNewChat">+ Новый диалог / Сцена</button>
+
     <div class="mode-box" id="modeBox">
       <button class="m-btn on" data-m="canon">🕵️ Архивариус</button>
       <button class="m-btn" data-m="rp">🎭 Ролевая RP</button>
       <button class="m-btn" data-m="writer">✍️ Писатель</button>
       <button class="m-btn" data-m="draft">💡 Наброски</button>
     </div>
-    <div class="rp-box">
-      <label>Сектор и Мир сцены:</label><select id="selWorld"><option value="">— Все миры —</option></select>
-      <label>Персонаж (для RP / POV):</label><select id="selChar"><option value="">— Без героя —</option></select>
-      <label>Активная Книга:</label><select id="selBook"><option value="">— Без книги —</option></select>
-      <div class="shield-row" id="shieldToggle"><span id="shieldTxt">🙈 Щит спойлеров: ВКЛ</span></div>
+
+    <div class="rp-box" id="ctxPanel">
+      <label>Сектор и Мир сцены:</label>
+      <select id="selWorld"><option value="">— Все миры —</option></select>
+      <label>Персонаж (для RP / POV):</label>
+      <select id="selChar"><option value="">— Без героя —</option></select>
+      <label>Активная Книга:</label>
+      <select id="selBook"><option value="">— Без книги —</option></select>
+      <div class="shield-row" id="shieldToggle">
+        <span class="sw on" id="shieldSw"></span>
+        <span id="shieldTxt">🙈 Щит спойлеров: ВКЛ</span>
+      </div>
     </div>
-    <div style="font-size:10px;color:var(--txt3);padding:4px 14px;text-transform:uppercase">История</div>
+
+    <div class="chats-hdr">История</div>
     <div class="chats" id="chatList"></div>
+
     <div class="side-foot">
       <span class="dot" id="ghDot"></span>
       <span id="ghStat" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Не подключено</span>
@@ -130,18 +67,9 @@ button{cursor:pointer}
         <button class="tab" data-v="books">📚 Книги</button>
         <button class="tab" data-v="settings">⚙️ Ключи</button>
       </div>
-      <span style="flex:1"></span>
+      <span class="sp"></span>
       <select class="ai-sel" id="modelSelect">
-        <option value="auto">🧠 Авто-подбор (8 ключей)</option>
-        <option value="or:deepseek/deepseek-r1:free">OR · DeepSeek R1</option>
-        <option value="or:deepseek/deepseek-chat:free">OR · DeepSeek V3</option>
-        <option value="or:meta-llama/llama-3.3-70b-instruct:free">OR · Llama 3.3 70B</option>
-        <option value="groq:llama-3.3-70b-versatile">Groq · Llama 3.3 70B</option>
-        <option value="mistral:mistral-large-latest">Mistral Large</option>
-        <option value="samba:DeepSeek-R1">SambaNova · DeepSeek R1</option>
-        <option value="gh:DeepSeek-V3">GH · DeepSeek V3</option>
-        <option value="gem:gemini-2.5-pro">Gemini 2.5 Pro</option>
-        <option value="gem:gemini-2.5-flash">Gemini 2.5 Flash</option>
+        <option value="auto">🧠 Авто-подбор (Все ключи)</option>
       </select>
       <button class="iconbtn" id="btnSync" title="Обновить базу">🔄</button>
       <button class="iconbtn" id="btnLock" title="Заблокировать паролем">🔒</button>
@@ -150,6 +78,7 @@ button{cursor:pointer}
     <div class="content">
       <div class="view on" id="v-chat">
         <div class="chat-scroll" id="chatScroll"><div class="chat-inner" id="chatInner"></div></div>
+        <div class="hint-bar" id="hintBar"></div>
         <div class="input-wrap"><div class="input-box">
           <textarea id="chatInput" rows="1" placeholder="Напишите задачу: изменить канон, отыграть сцену, написать главу…"></textarea>
           <button class="send" id="btnSend">↑</button>
@@ -189,11 +118,11 @@ button{cursor:pointer}
           </div>
           <div class="f-tree" id="fTree"></div>
         </div>
-        <div class="f-main" id="fMain"><div style="color:var(--txt3);text-align:center;margin-top:60px">Выберите файл слева</div></div>
+        <div class="f-main" id="fMain"><div class="empty-msg">Выберите файл слева</div></div>
       </div></div>
 
       <div class="view" id="v-import"><div class="scroll-area"><div class="container">
-        <div class="hero-card"><h2>📥 Разгрузчик внешних чатов</h2><p>Вставьте текст переписки — ИИ разложит решения в память, а сцены в наброски.</p></div>
+        <div class="hero-card"><h2>📥 Разгрузчик внешних чатов</h2><p>Вставьте диалог — ИИ сохранит решения в память, а сцены в наброски.</p></div>
         <textarea id="importText" class="field" style="min-height:220px;font-family:var(--mono)" placeholder="Вставьте диалог…"></textarea>
         <div style="display:flex;gap:10px;margin-top:12px">
           <button class="btn p" id="btnProcessImport">✨ Разобрать с ИИ</button>
@@ -203,7 +132,7 @@ button{cursor:pointer}
       </div></div></div>
 
       <div class="view" id="v-books"><div class="scroll-area"><div class="container">
-        <h2 style="margin-bottom:14px">📚 Компилятор Книг и Авто-цензор</h2>
+        <h2 style="margin-bottom:14px">📚 Компилятор Книг и Проверка Канона</h2>
         <div class="grid" style="margin-bottom:16px">
           <div class="card">
             <h3>📖 Собрать книгу (.fb2 / .md)</h3>
@@ -224,34 +153,31 @@ button{cursor:pointer}
       </div></div></div>
 
       <div class="view" id="v-settings"><div class="scroll-area"><div class="container">
-        <h2 style="margin-bottom:14px">⚙️ Подключение GitHub и Мульти-ИИ (AES-256)</h2>
+        <h2 style="margin-bottom:14px">⚙️ Хранилище GitHub и Менеджер Ключей ИИ</h2>
         <div class="grid">
           <div class="card">
             <h3>1. Хранилище GitHub</h3>
             <label class="lbl">Владелец/Репозиторий</label>
             <input id="cfgRepo" class="field" value="fdstory/creative-vault">
-            <label class="lbl">1. GitHub Token (ghp_...)</label>
+            <label class="lbl">GitHub Token (ghp_...)</label>
             <input id="cfgGhToken" type="password" class="field" placeholder="ghp_...">
             <label class="lbl">Ветка</label>
             <input id="cfgBranch" class="field" value="main">
             <button class="btn" id="btnScaffold" style="margin-top:12px;width:100%">🏗 Развернуть базовые файлы</button>
           </div>
+
           <div class="card">
-            <h3>2. Ваши API-ключи ИИ</h3>
-            <label class="lbl">2. OpenRouter Key</label>
-            <input id="cfgOrKey" type="password" class="field" placeholder="sk-or-v1-...">
-            <label class="lbl">3. Groq Key</label>
-            <input id="cfgGroqKey" type="password" class="field" placeholder="gsk_...">
-            <label class="lbl">4. Mistral AI Key</label>
-            <input id="cfgMistralKey" type="password" class="field" placeholder="...">
-            <label class="lbl">5. SambaNova Key</label>
-            <input id="cfgSambaKey" type="password" class="field" placeholder="...">
-            <label class="lbl">6. Google AI Studio Keys (3 ключа столбиком)</label>
-            <textarea id="cfgGemKey" class="field" rows="3" placeholder="AIza...&#10;AIza...&#10;AIza..."></textarea>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+              <h3>2. Ваши API-ключи ИИ</h3>
+              <button class="btn p" id="btnAddKeyModal">+ Добавить ключ</button>
+            </div>
+            <p style="font-size:11.5px;color:var(--txt2);margin-bottom:10px">Добавляйте любое количество ключей от любых провайдеров. Система сама распределит нагрузку.</p>
+            <div id="keysList" style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto"></div>
           </div>
         </div>
+
         <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
-          <button class="btn p" id="btnSaveCfg" style="padding:10px 22px">💾 Сохранить и зашифровать ключи</button>
+          <button class="btn p" id="btnSaveCfg" style="padding:10px 22px">💾 Сохранить и зашифровать всё</button>
           <button class="btn" id="btnExportKeys">📤 Скачать файл ключей</button>
           <button class="btn" id="btnImportKeys">📥 Загрузить из файла</button>
           <input type="file" id="fileKeysPick" accept=".json" style="display:none">
@@ -265,414 +191,45 @@ button{cursor:pointer}
     <div class="insp-body" id="inspList"></div>
   </aside>
 </div>
+
+<!-- МОДАЛЬНОЕ ОКНО ДОБАВЛЕНИЯ НОВОГО КЛЮЧА -->
+<div id="keyModal" style="display:none;position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.75);align-items:center;justify-content:center;padding:16px">
+  <div class="card" style="width:100%;max-width:440px;background:var(--bg2);border:1px solid var(--accent)">
+    <h3 style="margin-bottom:10px">🔑 Добавить новый API-ключ</h3>
+    <label class="lbl">Выберите источник (провайдера):</label>
+    <select id="newKeyProv" class="field">
+      <option value="or">OpenRouter (DeepSeek R1, V3, Llama, Qwen)</option>
+      <option value="gem">Google AI Studio (Gemini 2.5 Pro / Flash)</option>
+      <option value="groq">Groq (Сверхбыстрые Llama 3.3 / Qwen)</option>
+      <option value="mistral">Mistral AI (Mistral Large)</option>
+      <option value="samba">SambaNova (DeepSeek R1 / Llama 405B)</option>
+      <option value="cerebras">Cerebras (Мгновенная Llama 3.3 70B)</option>
+      <option value="deepseek">DeepSeek Official (DeepSeek Chat / Reasoner)</option>
+      <option value="together">Together AI (Llama / Qwen / DeepSeek)</option>
+      <option value="fireworks">Fireworks AI (Быстрые открытые модели)</option>
+      <option value="xai">xAI (Grok-2 / Grok-3)</option>
+      <option value="openai">OpenAI (GPT-4o / o3-mini)</option>
+      <option value="anthropic">Anthropic (Claude 3.7 Sonnet)</option>
+      <option value="cohere">Cohere (Command R+)</option>
+      <option value="perplexity">Perplexity (Sonar Online)</option>
+      <option value="gh">GitHub Models (Доп. токен GitHub)</option>
+    </select>
+    <label class="lbl">Заметка / Имя ключа (необязательно):</label>
+    <input id="newKeyLabel" class="field" placeholder="Например: Основной Google или Аккаунт 2">
+    <label class="lbl">Сам API-ключ:</label>
+    <input id="newKeyVal" type="password" class="field" placeholder="Вставьте ключ (sk-..., AIza..., gsk_...)">
+    <div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end">
+      <button class="btn" id="btnCancelKey">Отмена</button>
+      <button class="btn p" id="btnConfirmKey">Добавить в пул</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
-<script>
-(function(){
-  'use strict';
-  const el = id => document.getElementById(id);
-  const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-
-  const LOCK_KEY = 'omni.vault.v2';
-  const CHECK_SIG = 'OMNI_VERIFIED';
-  let masterPwd = '';
-
-  async function getCryptoKey(pwd, salt){
-    const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pwd), 'PBKDF2', false, ['deriveKey']);
-    return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:100000,hash:'SHA-256'}, km, {name:'AES-GCM',length:256}, false, ['encrypt','decrypt']);
-  }
-
-  async function saveSafe(dataObj){
-    if(!masterPwd) return;
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const key = await getCryptoKey(masterPwd, salt);
-    const enc = await crypto.subtle.encrypt({name:'AES-GCM',iv:iv}, key, new TextEncoder().encode(JSON.stringify({sig:CHECK_SIG,d:dataObj})));
-    const toB64 = b => btoa(String.fromCharCode.apply(null, new Uint8Array(b)));
-    localStorage.setItem(LOCK_KEY, JSON.stringify({s:toB64(salt), i:toB64(iv), c:toB64(enc)}));
-  }
-
-  async function openSafe(pwd){
-    const raw = JSON.parse(localStorage.getItem(LOCK_KEY));
-    const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-    const key = await getCryptoKey(pwd, fromB64(raw.s));
-    const dec = await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB64(raw.i)}, key, fromB64(raw.c));
-    const obj = JSON.parse(new TextDecoder().decode(dec));
-    if(obj.sig !== CHECK_SIG) throw new Error('Wrong');
-    return obj.d;
-  }
-
-  const GH = { cfg:{repo:'fdstory/creative-vault',token:'',branch:'main'}, tree:[], cache:{}, universes:[], activeUniv:'', shield:true };
-  const AI = { keys:{or:'',groq:'',mistral:'',samba:'',gem:''}, pools:{}, sel:'auto' };
-  const ST = { mode:'canon', chats:[], activeId:null, extra:new Set(), busy:false, theme:localStorage.getItem('omni.th')||'dark' };
-
-  function toast(m){ const t=el('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('on'),3200); }
-  function pickPool(s){ const a=String(s||'').split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean); return a.length?a[Math.floor(Math.random()*a.length)]:''; }
-  function syncPools(){ Object.keys(AI.keys).forEach(k => AI.keys[k] = pickPool(AI.pools[k])); }
-
-  const API_GH = 'https://api.' + 'github.com';
-  async function ghReq(ep, opts){
-    opts = opts || {};
-    if(!GH.cfg.repo || !GH.cfg.token) throw new Error('Укажите репозиторий и токен GitHub');
-    const res = await fetch(API_GH + GH.cfg.repo + ep, {
-      method: opts.method || 'GET',
-      body: opts.body,
-      headers: {'Authorization':'Bearer '+GH.cfg.token,'Accept':'application/vnd.github+json','Content-Type':'application/json'}
-    });
-    if(!res.ok){ const e=await res.json().catch(()=>({})); throw new Error(e.message||'GitHub HTTP '+res.status); }
-    return res.status===204 ? null : res.json();
-  }
-  const b64E = s => btoa(encodeURIComponent(s).replace(/%([0-9A-F]{2})/g,(_,p)=>String.fromCharCode('0x'+p)));
-  const b64D = s => decodeURIComponent(Array.prototype.map.call(atob(String(s||'').replace(/\s/g,'')),c=>'%'+('00'+c.charCodeAt(0).toString(16)).slice(-2)).join(''));
-
-  const isSecret = p => /(^|\/)_secret_/i.test(p) || /Спойлеры|Кладбище_Вырезанного/i.test(p);
-  const cleanAI = t => GH.shield ? String(t||'').replace(/\|\|[\s\S]*?\|\|/g,'[СКРЫТО]').split(/^##\s*(?:Тайны|Спойлеры)/im)[0] : t;
-
-  function checkCensor(p, txt){
-    if(/Канон_и_Законы|_secret_/i.test(p)) return null;
-    const ban = [{re:/\bАрм[аеуы]\b/gi,n:'Арма'},{re:/\bМуре[йяю]\b/gi,n:'Мурей'},{re:/\bВалтас[ау]?\b/gi,n:'Валтас'},{re:/\bКамайн[ау]?\b/gi,n:'Камайн'},{re:/\bНитор[ау]?\b/gi,n:'Нитор'}];
-    for(var i=0;i<ban.length;i++){ ban[i].re.lastIndex=0; if(ban[i].re.test(txt)) return 'Запрещённое имя: '+ban[i].n; }
-    return null;
-  }
-
-  async function syncTree(){
-    const d = await ghReq('/git/trees/' + GH.cfg.branch + '?recursive=1');
-    GH.tree = (d.tree||[]).filter(i=>i.type==='blob');
-    const uSet = new Set();
-    GH.tree.forEach(f=>{ const top=f.path.split('/')[0]; if(/^\d{2}_/.test(top)&&!top.startsWith('00_')) uSet.add(top); });
-    GH.universes = Array.from(uSet).sort();
-    if(!GH.activeUniv || !GH.universes.includes(GH.activeUniv)) GH.activeUniv = GH.universes[0]||'01_Вселенная_Аларти';
-  }
-
-  async function readFile(p, force){
-    if(!force && GH.cache[p]) return GH.cache[p];
-    const ep = '/contents/' + p.split('/').map(encodeURIComponent).join('/') + '?ref=' + GH.cfg.branch;
-    const d = await ghReq(ep);
-    const text = b64D(d.content);
-    return (GH.cache[p] = {path:p, text:text, sha:d.sha});
-  }
-
-  async function writeFile(p, content, msg){
-    const err = checkCensor(p, content); if(err) throw new Error('Авто-цензор: '+err);
-    let sha = GH.cache[p] ? GH.cache[p].sha : null;
-    const ep = '/contents/' + p.split('/').map(encodeURIComponent).join('/');
-    if(!sha){ try{ sha=(await ghReq(ep+'?ref='+GH.cfg.branch)).sha; }catch(e){} }
-    const body = {message: msg||'Omniverse Studio', content: b64E(content), branch: GH.cfg.branch};
-    if(sha) body.sha = sha;
-    const res = await ghReq(ep, {method:'PUT', body: JSON.stringify(body)});
-    GH.cache[p] = {path:p, text:content, sha:res.content.sha};
-    if(!GH.tree.some(f=>f.path===p)) GH.tree.push({path:p,type:'blob',sha:res.content.sha});
-  }
-
-  const TOOLS = [
-    {type:'function',function:{name:'search_vault',description:'Поиск файлов в базе',parameters:{type:'object',properties:{query:{type:'string'}},required:['query']}}},
-    {type:'function',function:{name:'read_file',description:'Прочитать файл',parameters:{type:'object',properties:{path:{type:'string'}},required:['path']}}},
-    {type:'function',function:{name:'replace_in_file',description:'Заменить текст в файле',parameters:{type:'object',properties:{path:{type:'string'},old_text:{type:'string'},new_text:{type:'string'}},required:['path','old_text','new_text']}}},
-    {type:'function',function:{name:'write_file',description:'Записать файл',parameters:{type:'object',properties:{path:{type:'string'},content:{type:'string'}},required:['path','content']}}},
-    {type:'function',function:{name:'remember_fact',description:'Записать факт в Память Архива',parameters:{type:'object',properties:{summary:{type:'string'}},required:['summary']}}}
-  ];
-
-  async function runTool(name, a){
-    const u = GH.activeUniv;
-    if(name==='search_vault'){
-      const q = String(a.query||'').toLowerCase();
-      const h = GH.tree.filter(f=>(f.path.startsWith(u)||f.path.startsWith('00_')) && (!GH.shield||!isSecret(f.path)) && f.path.toLowerCase().includes(q)).map(f=>f.path);
-      return h.length ? h.slice(0,20).join('\n') : 'Не найдено';
-    }
-    if(name==='read_file'){
-      if(GH.shield && isSecret(a.path)) return 'Скрыто Щитом спойлеров';
-      return cleanAI((await readFile(a.path)).text).slice(0,22000);
-    }
-    if(name==='replace_in_file'){
-      const f = await readFile(a.path);
-      if(!f.text.includes(a.old_text)) return 'Фрагмент не найден';
-      await writeFile(a.path, f.text.replace(a.old_text, a.new_text), 'ИИ-правка канона');
-      return 'Обновлено: '+a.path;
-    }
-    if(name==='write_file'){ await writeFile(a.path, a.content, 'ИИ-запись'); return 'Записано: '+a.path; }
-    if(name==='remember_fact'){
-      const d = new Date(), ym = d.getFullYear() + '_' + String(d.getMonth()+1).padStart(2,'0');
-      const mp = u + '/00_Ядро_и_Память/Память_Архива/' + ym + '.md';
-      let cur = ''; try{ cur=(await readFile(mp)).text; }catch(e){ cur='# Память '+ym; }
-      await writeFile(mp, cur.trim() + '\n\n### [' + d.toLocaleString('ru-RU') + ']\n' + a.summary + '\n', 'Память Архива');
-      return 'Записано в '+mp;
-    }
-  }
-
-  async function callModel(mid, msgs, tools, temp){
-    const parts = mid.split(':');
-    const prov = parts[0], mName = parts.slice(1).join(':');
-    if(prov==='gem'){
-      if(!AI.keys.gem) throw new Error('Нет ключа Gemini');
-      const sys = msgs.find(m=>m.role==='system');
-      const contents = msgs.filter(m=>m.role!=='system').map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]}));
-      const body = {contents:contents, generationConfig:{temperature:temp}};
-      if(sys) body.systemInstruction = {parts:[{text:sys.content}]};
-      const uGem = 'https://generativelanguage.' + 'googleapis.com' + mName + ':generateContent?key=' + AI.keys.gem;
-      const r = await fetch(uGem, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-      const d = await r.json(); if(!r.ok) throw new Error(d.error?.message||'Gemini err');
-      return {text:d.candidates?.[0]?.content?.parts?.map(p=>p.text).join('')||'', toolCalls:[]};
-    }
-    const eps = {
-      or: {u:'https://openrouter.' + 'ai/api/v1/chat/completions', k:AI.keys.or},
-      groq: {u:'https://api.' + 'groq.com', k:AI.keys.groq},
-      gh: {u:'https://models.inference.' + 'azure.com', k:GH.cfg.token},
-      mistral: {u:'https://api.' + 'mistral.ai/v1/chat/completions', k:AI.keys.mistral},
-      samba: {u:'https://api.' + 'sambanova.ai/v1/chat/completions', k:AI.keys.samba}
-    };
-    const ep = eps[prov]; if(!ep || !ep.k) throw new Error('Нет ключа '+prov);
-    const hdr = {'Authorization':'Bearer '+ep.k,'Content-Type':'application/json'};
-    if(prov==='or'){ hdr['HTTP-Referer']=location.origin; hdr['X-Title']='Omniverse Studio'; }
-    const pl = {model:mName, messages:msgs, temperature:temp};
-    if(tools && tools.length && prov!=='samba'){ pl.tools=tools; pl.tool_choice='auto'; }
-    const r = await fetch(ep.u, {method:'POST',headers:hdr,body:JSON.stringify(pl)});
-    const d = await r.json(); if(!r.ok) throw new Error(d.error?.message||prov+' err');
-    const msg = d.choices?.[0]?.message||{};
-    return {text:msg.content||'', toolCalls:msg.tool_calls||[]};
-  }
-
-  async function askAI(msgs, mode, tools, temp){
-    syncPools();
-    const all = [
-      {id:'or:deepseek/deepseek-r1:free',l:'DeepSeek R1'},
-      {id:'or:deepseek/deepseek-chat:free',l:'DeepSeek V3'},
-      {id:'or:meta-llama/llama-3.3-70b-instruct:free',l:'Llama 3.3 70B'},
-      {id:'groq:llama-3.3-70b-versatile',l:'Groq Llama 3.3'},
-      {id:'mistral:mistral-large-latest',l:'Mistral Large'},
-      {id:'samba:DeepSeek-R1',l:'SambaNova R1'},
-      {id:'gh:DeepSeek-V3',l:'GH DeepSeek V3'},
-      {id:'gem:gemini-2.5-pro',l:'Gemini 2.5 Pro'},
-      {id:'gem:gemini-2.5-flash',l:'Gemini 2.5 Flash'}
-    ];
-    let cands = AI.sel!=='auto' ? [{id:AI.sel,l:AI.sel}] : [];
-    all.forEach(x=>{ const p=x.id.split(':')[0]; if((p==='gh'?GH.cfg.token:AI.keys[p]) && !cands.some(c=>c.id===x.id)) cands.push(x); });
-    if(!cands.length) throw new Error('Добавьте ключи во вкладке «⚙️ Ключи»');
-    let err;
-    for(const c of cands){ try{ const o=await callModel(c.id,msgs,tools,temp); return Object.assign({},o,{used:c.l}); }catch(e){ err=e; } }
-    throw new Error('Все модели недоступны: '+err?.message);
-  }
-  function setView(v){
-    document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
-    document.querySelectorAll('#tabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-    if(v==='cards') renderCards();
-    if(v==='files') renderTree();
-    if(v==='sketch') renderSketches();
-    if(v==='books') el('bookFolder').innerHTML = GH.tree.filter(f=>f.path.startsWith(GH.activeUniv+'/08_Книги_и_Рукописи/')&&f.path.endsWith('_index.md')).map(b=>'<option value="'+esc(b.path.replace('/_index.md',''))+'">'+esc(b.path)+'</option>').join('');
-  }
-
-  function refreshUI(){
-    const u = GH.activeUniv;
-    el('selUniverse').innerHTML = GH.universes.map(x=>'<option value="'+esc(x)+'" '+(x===u?'selected':'')+'>🌌 '+esc(x.replace(/^\d+_/,'') )+'</option>').join('');
-    el('selWorld').innerHTML = '<option value="">— Все миры —</option>' + GH.tree.filter(f=>f.path.startsWith(u+'/02_Сектора_и_Миры/')&&f.path.endsWith('_index.md')).map(w=>'<option value="'+esc(w.path)+'">'+esc(w.path.replace(u+'/02_Сектора_и_Миры/','').replace('/_index.md',''))+'</option>').join('');
-    el('selChar').innerHTML = '<option value="">— Без героя —</option>' + GH.tree.filter(f=>f.path.startsWith(u+'/03_Персонажи_и_Варианты/')&&(f.path.endsWith('_index.md')||f.path.split('/').length===3)).map(c=>'<option value="'+esc(c.path)+'">👤 '+esc(c.path.replace(u+'/03_Персонажи_и_Варианты/','').replace('/_index.md','').replace(/\.md$/,''))+'</option>').join('');
-    el('selBook').innerHTML = '<option value="">— Без книги —</option>' + GH.tree.filter(f=>f.path.startsWith(u+'/08_Книги_и_Рукописи/')&&f.path.endsWith('_index.md')).map(b=>'<option value="'+esc(b.path)+'">📖 '+esc(b.path.replace(u+'/08_Книги_и_Рукописи/','').replace('/_index.md',''))+'</option>').join('');
-    const insp = el('inspList'); insp.innerHTML = '';
-    GH.tree.filter(f=>f.path.startsWith(u+'/')&&f.path.endsWith('.md')&&(!GH.shield||!isSecret(f.path))).slice(0,50).forEach(f=>{
-      const l = document.createElement('label'); l.className='insp-item'; l.style='display:flex;gap:6px;cursor:pointer';
-      l.innerHTML='<input type="checkbox" '+(ST.extra.has(f.path)?'checked':'')+'> <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(f.path.slice(u.length+1))+'</span>';
-      l.querySelector('input').onchange=e=>e.target.checked?ST.extra.add(f.path):ST.extra.delete(f.path);
-      insp.appendChild(l);
-    });
-  }
-
-  function newChat(){ const id='c_'+Date.now(); ST.chats.unshift({id:id,title:'Новый диалог',msgs:[]}); ST.activeId=id; renderChats(); renderMsgs(); }
-  function renderChats(){
-    el('chatList').innerHTML = ST.chats.map(c=>'<div class="ci '+(c.id===ST.activeId?'on':'')+'" data-id="'+c.id+'"><span class="ct">'+esc(c.title)+'</span></div>').join('');
-    el('chatList').querySelectorAll('.ci').forEach(x=>x.onclick=()=>{ ST.activeId=x.dataset.id; renderChats(); renderMsgs(); });
-  }
-  function renderMsgs(){
-    const box=el('chatInner'), chat=ST.chats.find(c=>c.id===ST.activeId);
-    if(!chat||!chat.msgs.length){ box.innerHTML='<div class="hero-card" style="margin-top:30px"><h2>✨ Студия готова</h2><p>Выберите режим и напишите задачу.</p></div>'; return; }
-    box.innerHTML='';
-    chat.msgs.forEach(m=>{
-      const d=document.createElement('div'); d.className='msg '+(m.role==='user'?'user':'ai');
-      d.innerHTML='<div class="av">'+(m.role==='user'?'Я':'Ω')+'</div><div class="msg-body"><div class="bubble">'+(m.role==='user'?esc(m.content):esc(m.content).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>'))+'</div>'+(m.meta?'<div class="meta">'+esc(m.meta)+'</div>':'')+'</div>';
-      box.appendChild(d);
-    });
-    el('chatScroll').scrollTop=el('chatScroll').scrollHeight;
-  }
-
-  async function send(){
-    if(ST.busy) return; const txt=el('chatInput').value.trim(); if(!txt) return; el('chatInput').value='';
-    if(!ST.activeId) newChat();
-    const chat=ST.chats.find(c=>c.id===ST.activeId);
-    if(!chat.msgs.length) chat.title=txt.slice(0,40);
-    chat.msgs.push({role:'user',content:txt}); renderChats(); renderMsgs();
-    ST.busy=true; el('btnSend').disabled=true;
-    try{
-      const u=GH.activeUniv, ctxFiles=[];
-      const list = [u+'/00_Ядро_и_Память/Канон_и_Законы.md', el('selWorld').value, el('selChar').value, el('selBook').value].concat(Array.from(ST.extra));
-      for(const p of list){
-        if(p && (!GH.shield||!isSecret(p)) && GH.tree.some(f=>f.path===p)){
-          try{ const f=await readFile(p); ctxFiles.push('--- '+p+' ---\n'+cleanAI(f.text).slice(0,10000)); }catch(e){}
-        }
-      }
-      const sys = 'Ты ИИ-помощник писателя Вселенной '+u+'. Режим: '+ST.mode+'. Щит спойлеров: '+(GH.shield?'ВКЛ':'ВЫКЛ')+'. Отвечай по-русски.\n\n' + ctxFiles.join('\n\n');
-      const res = await askAI([{role:'system',content:sys}].concat(chat.msgs.slice(-14).map(m=>({role:m.role==='user'?'user':'assistant',content:m.content}))), ST.mode, ST.mode==='canon'?TOOLS:[], ST.mode==='rp'?0.8:0.55);
-      if(res.toolCalls && res.toolCalls.length){
-        const logs=[];
-        for(const tc of res.toolCalls){ logs.push('🛠 '+await runTool(tc.function.name, JSON.parse(tc.function.arguments||'{}'))); }
-        res.text = (res.text?res.text+'\n\n':'') + logs.join('\n');
-        await syncTree(); refreshUI();
-      }
-      chat.msgs.push({role:'ai',content:res.text||'Готово',meta:'Модель: '+res.used});
-    }catch(e){ chat.msgs.push({role:'ai',content:'⚠️ '+e.message}); }
-    finally{ ST.busy=false; el('btnSend').disabled=false; renderMsgs(); }
-  }
-
-  function renderTree(){
-    const q=el('fSearch').value.toLowerCase();
-    el('fTree').innerHTML = GH.tree.filter(f=>(!GH.shield||!isSecret(f.path))&&(!q||f.path.toLowerCase().includes(q))).map(f=>'<div class="f-item" data-p="'+esc(f.path)+'">📄 '+esc(f.path)+'</div>').join('');
-    el('fTree').querySelectorAll('.f-item').forEach(x=>x.onclick=()=>openEditor(x.dataset.p));
-  }
-  async function openEditor(p){
-    const m=el('fMain'); m.innerHTML='<div style="text-align:center;margin-top:40px">Загрузка…</div>';
-    try{
-      const f=await readFile(p,true);
-      m.innerHTML='<div style="display:flex;gap:8px;margin-bottom:10px"><b style="flex:1">'+esc(p)+'</b><button class="btn p" id="btnSvFile">💾 Сохранить</button></div><textarea id="edBox" class="field" style="min-height:460px;font-family:var(--mono)">'+esc(f.text)+'</textarea>';
-      el('btnSvFile').onclick=async()=>{ try{ await writeFile(p,el('edBox').value,'Правка '+p); toast('Сохранено в GitHub!'); }catch(e){ toast(e.message); } };
-    }catch(e){ m.innerHTML='<div style="text-align:center;margin-top:40px">'+esc(e.message)+'</div>'; }
-  }
-
-  function renderSketches(){
-    const u=GH.activeUniv, fs=GH.tree.filter(f=>f.path.startsWith(u+'/07_Мастерская_Набросков/')&&f.path.endsWith('.md'));
-    el('sketchGrid').innerHTML = fs.length ? fs.map(f=>'<div class="card"><h4>'+esc(f.path.split('/').pop())+'</h4><button class="btn" style="margin-top:8px" onclick="window._ed(\''+esc(f.path)+'\')">✎ Открыть</button></div>').join('') : '<div style="color:var(--txt3)">Набросков пока нет</div>';
-  }
-  function renderCards(){
-    const u=GH.activeUniv, cs=GH.tree.filter(f=>f.path.startsWith(u+'/03_Персонажи_и_Варианты/')&&(f.path.endsWith('_index.md')||f.path.split('/').length===3));
-    el('cardsGrid').innerHTML = cs.length ? cs.map(c=>'<div class="card"><h3>👤 '+esc(c.path.split('/')[2])+'</h3><button class="btn p" style="margin-top:10px" onclick="window._ed(\''+esc(c.path)+'\')">✎ Досье</button></div>').join('') : '<div style="color:var(--txt3)">Персонажей пока нет</div>';
-  }
-  window._ed = p => { setView('files'); openEditor(p); };
-
-  async function connect(){
-    try{
-      el('ghStat').textContent='Подключение…';
-      await syncTree();
-      el('ghDot').className='dot ok';
-      el('ghStat').textContent=GH.cfg.repo+' ('+GH.tree.length+')';
-      refreshUI(); toast('База успешно подключена!');
-    }catch(e){ el('ghDot').className='dot err'; el('ghStat').textContent='Ошибка'; toast(e.message); }
-  }
-
-  function startApp(){
-    if(ST.theme!=='dark') document.documentElement.setAttribute('data-theme',ST.theme);
-    el('cfgRepo').value=GH.cfg.repo||'fdstory/creative-vault';
-    el('cfgGhToken').value=GH.cfg.token||'';
-    el('cfgBranch').value=GH.cfg.branch||'main';
-    el('cfgOrKey').value=AI.pools.or||'';
-    el('cfgGroqKey').value=AI.pools.groq||'';
-    el('cfgMistralKey').value=AI.pools.mistral||'';
-    el('cfgSambaKey').value=AI.pools.samba||'';
-    el('cfgGemKey').value=AI.pools.gem||'';
-
-    el('tabs').onclick=e=>{ const b=e.target.closest('.tab'); if(b) setView(b.dataset.v); };
-    el('modeBox').onclick=e=>{ const b=e.target.closest('.m-btn'); if(b){ ST.mode=b.dataset.m; document.querySelectorAll('#modeBox .m-btn').forEach(x=>x.classList.toggle('on',x===b)); } };
-    el('btnNewChat').onclick=newChat; el('btnSend').onclick=send;
-    el('chatInput').onkeydown=e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); send(); } };
-    el('modelSelect').onchange=function(){ AI.sel=this.value; };
-    el('selUniverse').onchange=function(){ GH.activeUniv=this.value; refreshUI(); };
-    el('shieldToggle').onclick=()=>{ GH.shield=!GH.shield; el('shieldToggle').classList.toggle('off',!GH.shield); el('shieldTxt').textContent=GH.shield?'🙈 Щит спойлеров: ВКЛ':'👁 Спойлеры видны'; refreshUI(); };
-    el('btnTheme').onclick=()=>{ const o=['dark','light','sepia']; ST.theme=o[(o.indexOf(ST.theme)+1)%3]; localStorage.setItem('omni.th',ST.theme); ST.theme==='dark'?document.documentElement.removeAttribute('data-theme'):document.documentElement.setAttribute('data-theme',ST.theme); };
-    el('btnInspector').onclick=()=>el('app').classList.toggle('insp-open');
-    el('btnCloseInsp').onclick=()=>el('app').classList.remove('insp-open');
-    el('btnMenu').onclick=()=>el('side').classList.toggle('open');
-    el('btnSync').onclick=connect;
-    el('btnLock').onclick=()=>location.reload();
-    el('fSearch').oninput=renderTree;
-
-    el('btnSaveCfg').onclick=async()=>{
-      GH.cfg={repo:el('cfgRepo').value.trim(),token:el('cfgGhToken').value.trim(),branch:el('cfgBranch').value.trim()||'main'};
-      AI.pools={or:el('cfgOrKey').value,groq:el('cfgGroqKey').value,mistral:el('cfgMistralKey').value,samba:el('cfgSambaKey').value,gem:el('cfgGemKey').value};
-      await saveSafe({cfg:GH.cfg, pools:AI.pools});
-      await connect();
-    };
-    el('btnExportKeys').onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify({cfg:GH.cfg,pools:AI.pools},null,2)],{type:'application/json'})); a.download='omni-keys.json'; a.click(); };
-    el('btnImportKeys').onclick=()=>el('fileKeysPick').click();
-    el('fileKeysPick').onchange=async e=>{
-      const f=e.target.files[0]; if(!f) return;
-      const d=JSON.parse(await f.text());
-      if(d.cfg){ GH.cfg=d.cfg; el('cfgRepo').value=d.cfg.repo||''; el('cfgGhToken').value=d.cfg.token||''; }
-      if(d.pools){ AI.pools=d.pools; el('cfgOrKey').value=d.pools.or||''; el('cfgGroqKey').value=d.pools.groq||''; el('cfgMistralKey').value=d.pools.mistral||''; el('cfgSambaKey').value=d.pools.samba||''; el('cfgGemKey').value=d.pools.gem||''; }
-      await saveSafe({cfg:GH.cfg, pools:AI.pools});
-      await connect(); toast('Ключи загружены и зашифрованы!');
-    };
-    el('btnScaffold').onclick=async()=>{
-      const u=GH.activeUniv||'01_Вселенная_Аларти';
-      await writeFile(u+'/00_Ядро_и_Память/Канон_и_Законы.md','# Канон и Законы\nЗАПРЕЩЕНО: Арма, Мурей, Валтас, Камайн, Нитор\n','Init');
-      await connect(); toast('Базовые файлы развёрнуты!');
-    };
-    el('btnNewSketch').onclick=async()=>{
-      const t=el('skTitle').value.trim()||'Набросок_'+Date.now();
-      await writeFile(GH.activeUniv+'/07_Мастерская_Набросков/'+el('skType').value+'/'+t.replace(/\s+/g,'_')+'.md','# '+t+'\n','Новый набросок');
-      el('skTitle').value=''; await syncTree(); renderSketches(); toast('Создано!');
-    };
-    el('btnCreateChar').onclick=async()=>{
-      const n=prompt('Имя героя:'); if(!n) return;
-      await writeFile(GH.activeUniv+'/03_Персонажи_и_Варианты/'+n.replace(/\s+/g,'_')+'/_index.md','---\ntitle: '+n+'\nhome_world: Мир_База_Отделов\n---\n# '+n+'\n','Новый герой');
-      await syncTree(); refreshUI(); renderCards();
-    };
-    el('btnAddFile').onclick=async()=>{
-      const p=prompt('Путь внутри '+GH.activeUniv+'/','00_Ядро_и_Память/Заметка.md'); if(!p) return;
-      await writeFile(GH.activeUniv+'/'+p,'# Новый файл\n','Новый файл');
-      await syncTree(); renderTree(); openEditor(GH.activeUniv+'/'+p);
-    };
-    el('btnRunDiag').onclick=async()=>{
-      el('diagOut').style.display='block'; el('diagOut').textContent='Проверяю…';
-      let bad=0, out=[];
-      for(const f of GH.tree.filter(x=>x.path.startsWith(GH.activeUniv+'/')&&x.path.endsWith('.md'))){
-        const d=await readFile(f.path); const e=checkCensor(f.path,d.text); if(e){ bad++; out.push('❌ '+f.path+' -> '+e); }
-      }
-      el('diagOut').textContent = bad ? out.join('\n') : '✅ Нарушений канона не найдено!';
-    };
-    el('btnBuildMd').onclick=async()=>{
-      const pref=el('bookFolder').value, chs=GH.tree.filter(f=>f.path.startsWith(pref)&&f.path.endsWith('.md')&&!f.path.endsWith('_index.md')).sort((a,b)=>a.path.localeCompare(b.path));
-      let md='# '+(el('bookTitle').value||'Книга')+'\n\n';
-      for(const c of chs) md += (await readFile(c.path)).text+'\n\n---\n\n';
-      const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'})); a.download='book.md'; a.click();
-    };
-    el('btnBuildFb2').onclick=async()=>{
-      const pref=el('bookFolder').value, title=el('bookTitle').value||'Книга', chs=GH.tree.filter(f=>f.path.startsWith(pref)&&f.path.endsWith('.md')&&!f.path.endsWith('_index.md')).sort((a,b)=>a.path.localeCompare(b.path));
-      let secs='';
-      for(const c of chs){ const f=await readFile(c.path); secs+='<section><title><p>'+esc(c.path.split('/').pop())+'</p></title>'+f.text.split('\n').filter(Boolean).map(l=>'<p>'+esc(l)+'</p>').join('')+'</section>'; }
-      const fb2='<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://gribuser.ru"><description><title-info><book-title>'+esc(title)+'</book-title><lang>ru</lang></title-info></description><body>'+secs+'</body></FictionBook>';
-      const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([fb2],{type:'application/xml'})); a.download=title+'.fb2'; a.click();
-    };
-    el('btnSaveRawImport').onclick=async()=>{
-      const t=el('importText').value.trim(); if(!t) return;
-      await writeFile('00_Издательство_и_Межмирье/00_Inbox_Входящие/Чат_'+Date.now()+'.md',t,'Импорт'); toast('Сохранено в Inbox!');
-    };
-    el('btnProcessImport').onclick=async()=>{
-      const t=el('importText').value.trim(); if(!t) return;
-      el('importLog').style.display='block'; el('importLog').textContent='Анализирую…';
-      try{
-        const r=await askAI([{role:'system',content:'Извлеки из диалога решения (вызови remember_fact) и сцены (вызови write_file в 07_Мастерская_Набросков/02_Сырые_Сцены_и_Диалоги/).'},{role:'user',content:t.slice(0,30000)}],'canon',TOOLS,0.3);
-        let log=r.text;
-        if(r.toolCalls) for(const tc of r.toolCalls) log+='\n✅ '+await runTool(tc.function.name,JSON.parse(tc.function.arguments||'{}'));
-        el('importLog').textContent=log;
-      }catch(e){ el('importLog').textContent='⚠️ '+e.message; }
-    };
-
-    newChat();
-    if(GH.cfg.repo && GH.cfg.token) connect(); else setView('settings');
-  }
-
-  window.addEventListener('DOMContentLoaded', ()=>{
-    const hasVault = !!localStorage.getItem(LOCK_KEY);
-    const ov = document.createElement('div');
-    ov.style.cssText='position:fixed;inset:0;z-index:9999;background:#09090b;display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,sans-serif;color:#fff';
-    ov.innerHTML='<div style="width:100%;max-width:360px;background:#141418;border:1px solid #2a2a33;border-radius:16px;padding:26px;text-align:center"><div style="font-size:32px;margin-bottom:10px">🔐</div><h2 style="margin-bottom:6px">'+(hasVault?'Omniverse Studio заблокирована':'Создайте Мастер-пароль')+'</h2><p style="font-size:12px;color:#a1a1aa;margin-bottom:16px">'+(hasVault?'Введите пароль для расшифровки ваших ключей':'Пароль зашифрует ваши ключи и токен GitHub (AES-256)')+'</p><input id="lpIn" type="password" placeholder="Пароль…" style="width:100%;background:#0d0d0f;border:1px solid #383844;border-radius:10px;padding:11px;color:#fff;margin-bottom:10px"><div id="lpErr" style="color:#ef4444;font-size:12px;min-height:18px;margin-bottom:8px"></div><button id="lpBtn" style="width:100%;padding:11px;border-radius:10px;background:#7c5cfc;color:#fff;font-weight:600">'+(hasVault?'Войти':'Установить пароль')+'</button></div>';
-    document.body.appendChild(ov);
-    const inp=el('lpIn'); inp.focus();
-    const go=async()=>{
-      const p=inp.value.trim(); if(p.length<4){ el('lpErr').textContent='Минимум 4 символа'; return; }
-      try{
-        if(hasVault){ const d=await openSafe(p); Object.assign(GH.cfg,d.cfg||{}); Object.assign(AI.pools,d.pools||{}); }
-        masterPwd=p; if(!hasVault) await saveSafe({cfg:GH.cfg,pools:AI.pools});
-        ov.remove(); startApp();
-      }catch(e){ el('lpErr').textContent='❌ Неверный пароль'; inp.value=''; }
-    };
-    el('lpBtn').onclick=go; inp.onkeydown=e=>{ if(e.key==='Enter') go(); };
-  });
-})();
-</script>
+<script src="js/vault-lock.js"></script>
+<script src="js/github-fs.js"></script>
+<script src="js/ai-router.js"></script>
+<script src="js/studio-tools.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>

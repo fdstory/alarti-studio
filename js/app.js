@@ -19,7 +19,7 @@
     t.textContent = msg;
     t.classList.add('on');
     clearTimeout(t._tm);
-    t._tm = setTimeout(() => t.classList.remove('on'), 3200);
+    t._tm = setTimeout(() => t.classList.remove('on'), 3400);
   }
 
   function applyTheme(th) {
@@ -29,30 +29,54 @@
     else document.documentElement.setAttribute('data-theme', th);
   }
 
-  function pickKeyFromPool(rawPoolStr) {
-    const list = String(rawPoolStr || '').split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
-    if (!list.length) return '';
-    return list[Math.floor(Math.random() * list.length)];
+  /* ---------- Отрисовка списка добавленных ключей и выпадающего меню моделей ---------- */
+  function renderKeysUI() {
+    const box = $('keysList');
+    if (!box) return;
+    if (!AI.pool.length) {
+      box.innerHTML = '<div style="font-size:12px;color:var(--txt3);padding:10px;border:1px dashed var(--line);border-radius:8px;text-align:center">Пока не добавлено ни одного ключа ИИ. Нажмите «+ Добавить ключ» сверху.</div>';
+    } else {
+      box.innerHTML = AI.pool.map(item => {
+        const provName = window.PROVIDERS?.[item.prov]?.name || item.prov;
+        const masked = item.key.length > 8 ? `${item.key.slice(0, 5)}•••${item.key.slice(-4)}` : '••••••';
+        return `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;font-size:12.5px">
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:600;color:var(--accent2)">${esc(provName)} ${item.label ? `· <span style="color:var(--txt)">${esc(item.label)}</span>` : ''}</div>
+            <div style="font:11px var(--mono);color:var(--txt3)">${esc(masked)}</div>
+          </div>
+          <button class="btn" data-delkey="${esc(item.id)}" style="padding:4px 8px;color:var(--bad)" title="Удалить ключ">✕</button>
+        </div>`;
+      }).join('');
+
+      box.querySelectorAll('[data-delkey]').forEach(btn => {
+        btn.onclick = () => {
+          AI.pool = AI.pool.filter(x => x.id !== btn.dataset.delkey);
+          localStorage.setItem('omni.keypool_list', JSON.stringify(AI.pool));
+          renderKeysUI();
+          refreshModelDropdown();
+          toast('Ключ удалён. Не забудьте нажать «Сохранить и зашифровать всё».');
+        };
+      });
+    }
+    refreshModelDropdown();
   }
 
-  function syncKeyPools() {
-    const raw = JSON.parse(localStorage.getItem('omni.keypools') || '{}');
-    AI.keys.or = pickKeyFromPool(raw.or);
-    AI.keys.groq = pickKeyFromPool(raw.groq);
-    AI.keys.mistral = pickKeyFromPool(raw.mistral);
-    AI.keys.samba = pickKeyFromPool(raw.samba);
-    AI.keys.gem = pickKeyFromPool(raw.gem);
+  function refreshModelDropdown() {
+    const sel = $('modelSelect');
+    if (!sel || !window.aiRouter) return;
+    const avail = aiRouter.getAvailableModels();
+    sel.innerHTML = `<option value="auto">🧠 Авто-подбор (${AI.pool.length} кл. / ${avail.length} мод.)</option>` +
+      avail.map(m => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('');
   }
 
   function setView(v) {
     document.querySelectorAll('.view').forEach(el => el.classList.toggle('on', el.id === `v-${v}`));
     document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-    if (v === 'graph') studioTools.renderUniverseGraph('graph-canvas');
     if (v === 'cards') renderCards();
     if (v === 'files') renderFileTree();
     if (v === 'sketch') renderSketches();
-    if (v === 'kanban') renderKanbanAndGuns();
     if (v === 'books') populateBookFolders();
+    if (v === 'settings') renderKeysUI();
   }
 
   function refreshSelectors() {
@@ -74,10 +98,10 @@
         return `<option value="${esc(c.path)}">👤 ${esc(name)}</option>`;
       }).join('');
 
-    const books = GH.tree.filter(f => f.path.startsWith(`${u}/08_Книги_и_Рукописи/`) && f.path.endsWith('_index.md'));
+    const books = GH.tree.filter(f => f.path.startsWith(`${u}/05_Книги_и_Рукописи/`) && f.path.endsWith('_index.md'));
     $('selBook').innerHTML = '<option value="">— Без привязки к книге —</option>' +
       books.map(b => {
-        const name = b.path.replace(`${u}/08_Книги_и_Рукописи/`, '').replace('/_index.md', '');
+        const name = b.path.replace(`${u}/05_Книги_и_Рукописи/`, '').replace('/_index.md', '');
         return `<option value="${esc(b.path)}">📖 ${esc(name)}</option>`;
       }).join('');
 
@@ -88,7 +112,7 @@
     const box = $('inspList');
     const u = GH.activeUniv;
     const mdFiles = GH.tree.filter(f => f.path.startsWith(u + '/') && f.path.endsWith('.md'));
-    box.innerHTML = `<div style="font-size:11.5px;color:var(--txt2)">Отметьте файлы, которые ИИ должен принудительно держать в памяти:</div>`;
+    box.innerHTML = `<div style="font-size:11.5px;color:var(--txt2)">Отметьте файлы, которые ИИ должен держать в памяти:</div>`;
     mdFiles.slice(0, 60).forEach(f => {
       if (GH.shieldOn && ghApi.isSpoilerPath(f.path)) return;
       const row = document.createElement('label');
@@ -139,7 +163,7 @@
     if (!chat || !chat.msgs.length) {
       box.innerHTML = `<div class="hero-card" style="margin-top:30px">
         <h2>✨ Студия готова к работе</h2>
-        <p>Выберите режим слева (<b>Архивариус</b>, <b>Ролевая RP</b>, <b>Писатель</b> или <b>Наброски</b>), укажите Мир/Героя и напишите задачу. Авто-роутер сам подберёт лучшую модель из ваших 8 ключей.</p>
+        <p>Выберите режим слева, укажите Мир или Героя и напишите задачу. Балансировщик сам подберёт нейросеть из вашего пула ключей.</p>
       </div>`;
       return;
     }
@@ -236,7 +260,7 @@
       chat.msgs.push({
         role: 'ai',
         content: res.text || 'Готово.',
-        meta: `Модель: ${res.usedModel} · Причина: ${res.reason} · Контекст: ${ctx.attached.length} файлов`
+        meta: `Модель: ${res.usedModel} · Контекст: ${ctx.attached.length} файлов`
       });
     } catch (e) {
       chat.msgs.push({ role: 'ai', content: `⚠️ Ошибка: ${e.message}` });
@@ -252,7 +276,7 @@
     const u = GH.activeUniv;
     const files = GH.tree.filter(f => f.path.startsWith(`${u}/07_Мастерская_Набросков/`) && f.path.endsWith('.md'));
     if (!files.length) {
-      grid.innerHTML = '<div class="empty-msg">В Мастерской пока пусто. Создайте первый поэпизодник или сцену сверху!</div>';
+      grid.innerHTML = '<div class="empty-msg">В Мастерской пока пусто. Создайте первый набросок сверху!</div>';
       return;
     }
     grid.innerHTML = files.map(f => {
@@ -273,7 +297,7 @@
       if (!book) { toast('Сначала выберите Активную Книгу в левой панели!'); return; }
       const src = await ghApi.readFile(b.dataset.promote);
       const name = b.dataset.promote.split('/').pop();
-      const target = `${book.replace('/_index.md', '')}/Том_1/${name}`;
+      const target = `${book.replace('/_index.md', '')}/${name}`;
       await ghApi.writeFile(target, src.text, `Перенос наброска в чистовик: ${name}`);
       toast(`Перенесено в ${target}!`);
     });
@@ -284,7 +308,7 @@
     const u = GH.activeUniv;
     const chars = GH.tree.filter(f => f.path.startsWith(`${u}/03_Персонажи_и_Варианты/`) && (f.path.endsWith('_index.md') || f.path.split('/').length === 3));
     if (!chars.length) {
-      grid.innerHTML = '<div class="empty-msg">Персонажей пока нет. Нажмите «+ Новая папка персонажа» сверху.</div>';
+      grid.innerHTML = '<div class="empty-msg">Персонажей пока нет. Нажмите «+ Новый герой» сверху.</div>';
       return;
     }
     grid.innerHTML = '';
@@ -358,37 +382,10 @@
     } catch (e) { main.innerHTML = `<div class="empty-msg">Ошибка: ${esc(e.message)}</div>`; }
   }
 
-  async function renderKanbanAndGuns() {
-    const u = GH.activeUniv;
-    const book = $('selBook').value;
-    const prefix = book ? book.replace('/_index.md', '') : `${u}/08_Книги_и_Рукописи`;
-    const chapters = GH.tree.filter(f => f.path.startsWith(prefix) && f.path.endsWith('.md') && !f.path.endsWith('_index.md') && !f.path.includes('Ружья_Чехова'));
-
-    const cols = { 'идея': [], 'план': [], 'черновик': [], 'редактура': [], 'чистовик': [] };
-    for (const ch of chapters) {
-      const f = await ghApi.readFile(ch.path).catch(() => ({ meta: {} }));
-      const st = (f.meta.status || 'черновик').toLowerCase();
-      (cols[st] || cols['черновик']).push({ path: ch.path, title: f.meta.title || ch.path.split('/').pop() });
-    }
-
-    $('kanbanGrid').innerHTML = Object.keys(cols).map(k => `
-      <div class="k-col">
-        <h4>${k} (${cols[k].length})</h4>
-        ${cols[k].map(item => `<div class="card" style="padding:8px;margin-bottom:6px;font-size:12px;cursor:pointer" onclick="window.openEd('${esc(item.path)}')">${esc(item.title)}</div>`).join('')}
-      </div>
-    `).join('');
-
-    const guns = GH.tree.filter(f => f.path.startsWith(`${prefix}/Ружья_Чехова/`) && f.path.endsWith('.md') && (!GH.shieldOn || !ghApi.isSpoilerPath(f.path)));
-    $('gunsGrid').innerHTML = guns.length
-      ? guns.map(g => `<div class="card" style="cursor:pointer" onclick="window.openEd('${esc(g.path)}')"><b>🔫 ${esc(g.path.split('/').pop().replace('.md', ''))}</b><div style="font-size:11px;color:var(--txt3)">${esc(g.path)}</div></div>`).join('')
-      : '<div class="empty-msg">В выбранной книге пока нет файлов в папке Ружья_Чехова.</div>';
-  }
-  window.openEd = p => { setView('files'); openFileInEditor(p); };
-
   function populateBookFolders() {
     const u = GH.activeUniv;
-    const books = GH.tree.filter(f => f.path.startsWith(`${u}/08_Книги_и_Рукописи/`) && f.path.endsWith('_index.md'));
-    $('bookFolder').innerHTML = books.map(b => `<option value="${esc(b.path.replace('/_index.md', ''))}">${esc(b.path.replace(`${u}/08_Книги_и_Рукописи/`, '').replace('/_index.md', ''))}</option>`).join('');
+    const books = GH.tree.filter(f => f.path.startsWith(`${u}/05_Книги_и_Рукописи/`) && f.path.endsWith('_index.md'));
+    $('bookFolder').innerHTML = books.map(b => `<option value="${esc(b.path.replace('/_index.md', ''))}">${esc(b.path.replace(`${u}/05_Книги_и_Рукописи/`, '').replace('/_index.md', ''))}</option>`).join('');
   }
 
   function setMode(m) {
@@ -399,17 +396,15 @@
   function init() {
     applyTheme(ST.theme);
     ghApi.loadCfg();
-    const pools = JSON.parse(localStorage.getItem('omni.keypools') || '{}');
+
+    try {
+      AI.pool = JSON.parse(localStorage.getItem('omni.keypool_list') || '[]');
+    } catch (e) { AI.pool = []; }
 
     $('cfgRepo').value = GH.cfg.repo || 'fdstory/creative-vault';
     $('cfgGhToken').value = GH.cfg.token || '';
     $('cfgBranch').value = GH.cfg.branch || 'main';
-    if ($('cfgOrKey')) $('cfgOrKey').value = pools.or || '';
-    if ($('cfgGroqKey')) $('cfgGroqKey').value = pools.groq || '';
-    if ($('cfgMistralKey')) $('cfgMistralKey').value = pools.mistral || '';
-    if ($('cfgSambaKey')) $('cfgSambaKey').value = pools.samba || '';
-    if ($('cfgGemKey')) $('cfgGemKey').value = pools.gem || '';
-    syncKeyPools();
+    renderKeysUI();
 
     $('tabs').onclick = e => { const b = e.target.closest('.tab'); if (b) setView(b.dataset.v); };
     $('modeBox').onclick = e => { const b = e.target.closest('.m-btn'); if (b) setMode(b.dataset.m); };
@@ -443,73 +438,76 @@
     $('btnInspector').onclick = () => $('app').classList.toggle('insp-open');
     $('btnCloseInsp').onclick = () => $('app').classList.remove('insp-open');
     $('btnMenu').onclick = () => $('side').classList.toggle('open');
+    if ($('btnLock')) $('btnLock').onclick = () => window.vaultLock && window.vaultLock.lockNow();
+
+    /* Модальное окно добавления нового ключа */
+    $('btnAddKeyModal').onclick = () => {
+      $('newKeyLabel').value = '';
+      $('newKeyVal').value = '';
+      $('keyModal').style.display = 'flex';
+      $('newKeyVal').focus();
+    };
+    $('btnCancelKey').onclick = () => { $('keyModal').style.display = 'none'; };
+    $('btnConfirmKey').onclick = () => {
+      const prov = $('newKeyProv').value;
+      const label = $('newKeyLabel').value.trim();
+      const key = $('newKeyVal').value.trim();
+      if (!key) { toast('Вставьте сам ключ!'); return; }
+      AI.pool.push({ id: 'k_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), prov, label, key });
+      localStorage.setItem('omni.keypool_list', JSON.stringify(AI.pool));
+      $('keyModal').style.display = 'none';
+      renderKeysUI();
+      toast('Ключ добавлен! Нажмите «💾 Сохранить и зашифровать всё».');
+    };
 
     $('btnSaveCfg').onclick = async () => {
-      ghApi.saveCfg({ repo: $('cfgRepo').value.trim(), token: $('cfgGhToken').value.trim(), branch: $('cfgBranch').value.trim() || 'main' });
-      localStorage.setItem('omni.keypools', JSON.stringify({
-        or: $('cfgOrKey')?.value || '',
-        groq: $('cfgGroqKey')?.value || '',
-        mistral: $('cfgMistralKey')?.value || '',
-        samba: $('cfgSambaKey')?.value || '',
-        gem: $('cfgGemKey')?.value || ''
-      }));
-      syncKeyPools();
+      const repoClean = $('cfgRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/$/, '');
+      const tokenClean = $('cfgGhToken').value.trim();
+      const branchClean = $('cfgBranch').value.trim() || 'main';
+      ghApi.saveCfg({ repo: repoClean, token: tokenClean, branch: branchClean });
+      localStorage.setItem('omni.keypool_list', JSON.stringify(AI.pool));
       if (window.vaultLock) await window.vaultLock.saveEncryptedVault();
       await connectVault();
     };
 
-    if ($('btnExportKeys')) {
-      $('btnExportKeys').onclick = () => {
-        const bundle = {
-          gh: {
-            repo: $('cfgRepo').value.trim(),
-            token: $('cfgGhToken').value.trim(),
-            branch: $('cfgBranch').value.trim() || 'main'
-          },
-          pools: {
-            or: $('cfgOrKey')?.value || '',
-            groq: $('cfgGroqKey')?.value || '',
-            mistral: $('cfgMistralKey')?.value || '',
-            samba: $('cfgSambaKey')?.value || '',
-            gem: $('cfgGemKey')?.value || ''
-          }
-        };
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }));
-        a.download = 'omni-keys.json';
-        a.click();
-        toast('Файл omni-keys.json скачан!');
+    $('btnExportKeys').onclick = () => {
+      const bundle = {
+        gh: {
+          repo: $('cfgRepo').value.trim(),
+          token: $('cfgGhToken').value.trim(),
+          branch: $('cfgBranch').value.trim() || 'main'
+        },
+        keypool_list: AI.pool
       };
-    }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }));
+      a.download = 'omni-keys.json';
+      a.click();
+      toast('Файл omni-keys.json скачан!');
+    };
 
-    if ($('btnImportKeys')) {
-      $('btnImportKeys').onclick = () => $('fileKeysPick').click();
-      $('fileKeysPick').onchange = async e => {
-        const f = e.target.files[0];
-        if (!f) return;
-        try {
-          const data = JSON.parse(await f.text());
-          if (data.gh) {
-            ghApi.saveCfg(data.gh);
-            $('cfgRepo').value = data.gh.repo || '';
-            $('cfgGhToken').value = data.gh.token || '';
-            $('cfgBranch').value = data.gh.branch || 'main';
-          }
-          if (data.pools) {
-            localStorage.setItem('omni.keypools', JSON.stringify(data.pools));
-            if ($('cfgOrKey')) $('cfgOrKey').value = data.pools.or || '';
-            if ($('cfgGroqKey')) $('cfgGroqKey').value = data.pools.groq || '';
-            if ($('cfgMistralKey')) $('cfgMistralKey').value = data.pools.mistral || '';
-            if ($('cfgSambaKey')) $('cfgSambaKey').value = data.pools.samba || '';
-            if ($('cfgGemKey')) $('cfgGemKey').value = data.pools.gem || '';
-          }
-          syncKeyPools();
-          if (window.vaultLock) await window.vaultLock.saveEncryptedVault();
-          await connectVault();
-          toast('Все 8 ключей загружены и зашифрованы!');
-        } catch (err) { toast('Ошибка чтения файла ключей'); }
-      };
-    }
+    $('btnImportKeys').onclick = () => $('fileKeysPick').click();
+    $('fileKeysPick').onchange = async e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        const data = JSON.parse(await f.text());
+        if (data.gh) {
+          ghApi.saveCfg(data.gh);
+          $('cfgRepo').value = data.gh.repo || '';
+          $('cfgGhToken').value = data.gh.token || '';
+          $('cfgBranch').value = data.gh.branch || 'main';
+        }
+        if (Array.isArray(data.keypool_list)) {
+          AI.pool = data.keypool_list;
+          localStorage.setItem('omni.keypool_list', JSON.stringify(AI.pool));
+        }
+        renderKeysUI();
+        if (window.vaultLock) await window.vaultLock.saveEncryptedVault();
+        await connectVault();
+        toast('Все ключи загружены и зашифрованы!');
+      } catch (err) { toast('Ошибка чтения файла ключей'); }
+    };
 
     $('btnSync').onclick = connectVault;
     $('btnScaffold').onclick = async () => {
@@ -554,7 +552,6 @@
     };
 
     $('fSearch').oninput = renderFileTree;
-    $('gBuild').onclick = () => studioTools.renderUniverseGraph('graph-canvas');
     $('btnRunDiag').onclick = async () => {
       $('diagOut').style.display = 'block';
       $('diagOut').textContent = 'Проверяю базу…';
@@ -578,7 +575,6 @@
       const log = $('importLog');
       log.style.display = 'block';
       log.textContent = '⏳ ИИ анализирует переписку, проверяет цензор и раскладывает факты…';
-      syncKeyPools();
       try {
         const res = await aiRouter.generateSmart([
           { role: 'system', content: 'Ты сортировщик архива. Извлеки из диалога: 1) ключевые решения для Памяти Архива, 2) художественные сцены для Набросков. Вызови remember_fact для решений и write_file для сцен в 07_Мастерская_Набросков/02_Сырые_Сцены_и_Диалоги/.' },
